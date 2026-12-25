@@ -1,0 +1,144 @@
+/* 화면 분위기는 이 파일만 고치면 바뀐다. 색, 글꼴, 모서리, 간격이 모두 여기 있다.
+   어두운 화면의 색은 아래쪽 [data-theme='dark']에 있다. */
+:root {
+  color-scheme: light;
+
+  /* 바탕과 글자. --color-bg를 바꾸면 index.html과 vite.config.ts의 색도 맞춘다. */
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-text: #191c22;
+  --color-text-muted: #5a6170;
+  --color-border: #e2e5ea;
+  /* 보통 버튼과 입력 칸 바탕 */
+  --color-fill: #edeff3;
+  --color-dashed: #a3aab8;
+
+  /* 대표 색: 중요한 버튼, 고른 것, 내 말풍선 */
+  --color-accent: #1d4ed8;
+  --color-accent-strong: #173fb0;
+  --color-accent-soft: #e6edfd;
+  /* 대표 색으로 쓰는 글자 */
+  --color-accent-text: #1d4ed8;
+  --color-on-accent: #ffffff;
+
+  /* 상태 */
+  --color-hp: #d92d3c;
+  --color-mind: #1d4ed8;
+  --color-threat: #d9480f;
+  --color-good: #0b7a4b;
+  --color-good-soft: #e0f4ea;
+  --color-bad: #c02232;
+  --color-bad-soft: #fdeaec;
+  --color-star: #d97706;
+  /* 새 의뢰의 느낌표 */
+  --color-quest: #ffc91f;
+  --color-on-quest: #2b2000;
+
+  /* 인물의 호감도 */
+  --color-bond: #b82a60;
+  --color-bond-soft: #fde8f0;
+
+  /* 시나리오를 담은 책: 표지, 책등, 금박, 글자, 종이 */
+  --color-book: #27408b;
+  --color-book-deep: #1a2c63;
+  --color-book-line: #e2bd5a;
+  --color-on-book: #fdf6e0;
+
+  /* 진엔딩을 본 시나리오의 별 */
+  --color-star-plain: #7f8b9f;
+
+  /* 진엔딩의 황금 카드: 바탕의 밝은 쪽과 짙은 쪽, 테두리, 글자, 표시, 스치는 빛 */
+  --color-gold-soft: #fff6d6;
+  --color-gold-deep: #f8dc8c;
+  --color-gold-line: #cf9a1c;
+  --color-gold-text: #5a3d00;
+  --color-gold-tag: #7a5200;
+  --color-on-gold-tag: #fff3c9;
+  --color-gold-shine: rgb(255 255 255 / 75%);
+
+  /* NPC의 말풍선과 얼굴 자리 */
+  --color-npc-soft: #f6ecd9;
+  --color-npc: #6f4a12;
+
+  /* 핸드아웃의 종이 */
+  --color-paper: #fcf8ee;
+  --color-paper-line: #e6dcc4;
+
+  /* 직업 색: 얼굴 자리의 바탕과 글자 */
+  --job-warrior-soft: #fde4e1;
+  --job-warrior: #a3271b;
+  --job-rogue-soft: #e4e7ec;
+  --job-rogue: #3b4352;
+  --job-mage-soft: #ece5fd;
+  --job-mage: #5b34b5;
+  --job-cleric-soft: #fdf0cd;
+  --job-cleric: #7d5200;
+  --job-hunter-soft: #dcf3e2;
+  --job-hunter: #1a6635;
+  --job-bard-soft: #fce3f0;
+  --job-bard: #9b1f63;
+
+  --font-body: 'Pretendard', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  /* 카드와 버튼의 모서리 */
+  --radius: 18px;
+  --radius-small: 12px;
+  --space: 16px;
+}
+
+/* 어두운 화면. 적지 않은 값은 위의 것을 그대로 쓴다. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #121419;
+  --color-surface: #1d2027;
+  --color-text: #eceef2;
+  --color-text-muted: #a5acb9;
+  --color-border: #323742;
+  --color-fill: #2b303a;
+  --color-dashed: #5c6474;
+
+  --color-accent: #2f62ea;
+  --color-accent-strong: #2450c8;
+  --color-accent-soft: #1e2c50;
+  --color-accent-text: #9db8ff;
+
+  --color-hp: #f0626e;
+  --color-mind: #5b8cff;
+  --color-threat: #f5824a;
+  --color-good: #5fd39b;
+  --color-good-soft: #173527;
+  --color-bad: #ff8a94;
+  --color-bad-soft: #43212a;
+  --color-star: #f5b544;
+
+  --color-bond: #ff8fb4;
+  --color-bond-soft: #44202f;
+  --color-star-plain: #c3ccdb;
+  --color-gold-soft: #4a390f;
+  --color-gold-deep: #2f2409;
+  --color-gold-line: #d9aa3c;
+  --color-gold-text: #ffe39a;
+  --color-gold-tag: #f0c04a;
+  --color-on-gold-tag: #2b2000;
+  --color-gold-shine: rgb(255 226 140 / 22%);
+
+  --color-npc-soft: #3a2f1e;
+  --color-npc: #e9c98f;
+
+  --color-paper: #25221b;
+  --color-paper-line: #474030;
+
+  --job-warrior-soft: #48241f;
+  --job-warrior: #ffa89d;
+  --job-rogue-soft: #343a47;
+  --job-rogue: #c9d0de;
+  --job-mage-soft: #352a57;
+  --job-mage: #c8b3ff;
+  --job-cleric-soft: #43351a;
+  --job-cleric: #f5cd74;
+  --job-hunter-soft: #1d3d28;
+  --job-hunter: #90dba6;
+  --job-bard-soft: #48213a;
+  --job-bard: #ffa6d2;
+}

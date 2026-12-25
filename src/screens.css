@@ -1,0 +1,1222 @@
+/* 채팅 화면을 뺀 나머지 화면의 배치. 색과 모서리는 theme.css, 버튼 모양은 base.css에 있다. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+section.stack {
+  margin-top: 16px;
+}
+
+.app .temp-note {
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.app .stack > .temp-note {
+  margin: 0;
+}
+
+/* 시작 */
+.start {
+  display: flex;
+  flex-direction: column;
+}
+
+.start-title {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.app .start-title h1 {
+  margin-top: 28px;
+  font-size: 3.5rem;
+  line-height: 1.1;
+}
+
+.die-art {
+  width: min(320px, 84vw);
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.die-art text { fill: var(--color-on-accent); }
+.die-shadow { fill: var(--color-border); }
+.die-front { fill: var(--color-accent); }
+.die-left { fill: color-mix(in srgb, var(--color-accent) 72%, white); }
+.die-right { fill: color-mix(in srgb, var(--color-accent) 84%, black); }
+.die-low-left { fill: color-mix(in srgb, var(--color-accent) 78%, black); }
+.die-low-right { fill: color-mix(in srgb, var(--color-accent) 64%, black); }
+
+.start > .icon-button {
+  align-self: flex-end;
+}
+
+/* 위쪽 제목 */
+.screen-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  margin: 0 -12px 8px;
+}
+
+.app .screen-head h1 {
+  flex: 1;
+  font-size: 1.3rem;
+}
+
+.screen-head span {
+  margin-right: 12px;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+/* 크게 고르는 카드 */
+.app .choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 400;
+  text-align: left;
+}
+
+.choice > strong {
+  font-size: 1.1rem;
+}
+
+.choice > span {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+/* 왼쪽에 아이콘이 있는 카드 */
+.app .choice:has(.choice-icon) {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 14px;
+  align-items: center;
+}
+
+.choice .choice-icon {
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-small);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.choice-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+@media (hover: hover) {
+  .app .choice:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+  }
+}
+
+.stars {
+  color: var(--color-star);
+  letter-spacing: 0.08em;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: 0.1em;
+}
+
+p > .tag {
+  margin: 0 4px 0 0;
+}
+
+.tag.good {
+  background: var(--color-good-soft);
+  color: var(--color-good);
+}
+
+.value {
+  color: var(--color-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.app h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.app small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.app ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.box > p {
+  font-size: 0.95rem;
+}
+
+.box > p:empty {
+  display: none;
+}
+
+/* 그림 자리와 이름이 나란히 있는 곳 */
+.hero {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.hero > div {
+  flex: 1;
+  min-width: 140px;
+}
+
+.hero p {
+  font-size: 0.95rem;
+}
+
+.hero > button {
+  flex: 1 0 100%;
+}
+
+.name {
+  margin-right: 6px;
+  font-size: 1.25rem;
+}
+
+/* 이름이 길어 다음 줄로 내려가도 왼쪽이 맞는다. */
+.name + .tag {
+  margin-left: 0;
+}
+
+.app .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.chips strong {
+  color: var(--color-text);
+}
+
+.app .add {
+  min-height: 56px;
+  border: 1.5px dashed var(--color-dashed);
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row button {
+  flex: none;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.actions .primary {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 회색 바탕에 바로 놓인 입력 칸과 버튼은 흰색으로 둔다. */
+.stack > .field input,
+.start .stack button:not(.primary),
+.job-grid button:not([aria-pressed='true']),
+section.stack > .two button {
+  background: var(--color-surface);
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.input-row input {
+  flex: 1;
+}
+
+.input-row button {
+  flex: none;
+}
+
+/* 아래에 붙어 있는 막대. 길게 내려도 남은 점수와 버튼이 보인다. */
+.bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px calc(var(--space) * -1) calc((24px + env(safe-area-inset-bottom)) * -1);
+  padding: 12px var(--space) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.bottom-bar > button,
+.bottom-bar > p {
+  flex: 1;
+  text-align: center;
+}
+
+.bottom-bar strong {
+  color: var(--color-accent-text);
+  font-size: 1.25rem;
+}
+
+/* 캐릭터 만들기 */
+.job-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.job-grid button {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 12px 4px;
+}
+
+.app .skill-list {
+  padding: 4px 16px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.skill-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 48px 48px;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0;
+}
+
+.skill-list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.skill-list input,
+.skill-list .hold {
+  padding: 4px;
+  text-align: center;
+}
+
+.skill-list .hold {
+  font-size: 1.25rem;
+}
+
+/* 길게 눌러도 글자가 선택되거나 메뉴가 뜨지 않는다. */
+.hold {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 함께 하기와 대기실 */
+.app .code-input {
+  min-height: 60px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.app .code-input::placeholder {
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.room-code {
+  color: var(--color-accent-text);
+  font-size: 2rem;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+
+.app .plain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app .members {
+  gap: 12px;
+}
+
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lobby-chat {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 성장 */
+.app .grow-list li {
+  grid-template-columns: minmax(0, 1fr) 112px;
+}
+
+.app .grow,
+.app .grow small {
+  color: var(--color-accent-text);
+}
+
+.app .grow {
+  background: var(--color-accent-soft);
+  line-height: 1.3;
+}
+
+/* 결과 */
+.result-head {
+  align-items: center;
+  gap: 4px;
+  padding: 28px 18px;
+  text-align: center;
+}
+
+.app .result-head h1 {
+  margin-top: 10px;
+  color: var(--color-bad);
+  font-size: 1.9rem;
+}
+
+.app .result-head[data-kind='해결'] h1,
+.app .result-head[data-kind='중간'] h1 {
+  color: var(--color-accent-text);
+}
+
+/* 종족, 무기, 엔딩 */
+.app .choice[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.stat-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.element-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.element-row small {
+  grid-column: 1 / -1;
+}
+
+.app .skill-list .group-name {
+  display: block;
+  padding: 8px 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.app .ending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ending-list li {
+  padding: 8px 14px;
+  border-radius: var(--radius-small);
+  background: var(--color-bg);
+  font-weight: 600;
+}
+
+.ending-list [data-hidden='true'] {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* 진엔딩의 황금 카드. 금빛 바탕 위로 가끔 빛이 스친다. */
+.app .golden {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1.5px solid var(--color-gold-line);
+  background: linear-gradient(120deg, var(--color-gold-soft), var(--color-gold-deep) 55%, var(--color-gold-soft));
+  color: var(--color-gold-text);
+}
+
+.app .golden p,
+.app .result-head.golden h1 {
+  color: var(--color-gold-text);
+}
+
+.golden .tag:first-of-type {
+  background: var(--color-gold-tag);
+  color: var(--color-on-gold-tag);
+}
+
+/* 빛은 글자 뒤로 지나간다. */
+.golden::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, var(--color-gold-shine) 50%, transparent 60%);
+  content: '';
+  pointer-events: none;
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .golden::after {
+    animation: gold-shine 4.5s ease-in-out 0.4s infinite;
+  }
+}
+
+@keyframes gold-shine {
+  35%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* 무기 사는 곳 */
+.shop-item {
+  display: grid;
+  gap: 6px;
+}
+
+.shop-item + .shop-item {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.shop-item > strong {
+  font-size: 1.1rem;
+}
+
+.shop-item > span {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+/* 새로 열린 시나리오: 게임의 새 의뢰처럼 하나씩 미끄러져 들어오고 느낌표가 튀어나온다 */
+.app:has(.arriving) {
+  overflow-x: clip;
+}
+
+.app .choice:has(.quest-mark, .ending-star) {
+  position: relative;
+  padding-right: 60px;
+}
+
+.choice > .quest-mark,
+.app .choice > .ending-star {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.choice > .quest-mark,
+.book > .quest-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--color-quest);
+  color: var(--color-on-quest);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* 시나리오 고르기 위쪽의 인물 목록 버튼 */
+.app .people-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.people-link > strong {
+  flex: 1;
+}
+
+.people-faces {
+  display: flex;
+}
+
+.people-faces > .face + .face {
+  margin-left: -12px;
+}
+
+.people small {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+
+.people {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.people p {
+  margin: 0;
+}
+
+.people strong {
+  color: var(--color-text);
+}
+
+.people-none {
+  margin: 0;
+  text-align: center;
+}
+
+.people-none:empty {
+  display: none;
+}
+
+.level-bar {
+  display: block;
+  height: 8px;
+  margin: 8px 0 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bar-soft, var(--color-bond-soft));
+}
+
+.level-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--bar, var(--color-bond));
+}
+
+.bond-level {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--color-bond-soft);
+  color: var(--color-bond);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bond-level .icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+/* 인지도 */
+.fame {
+  --bar: var(--color-star);
+  --bar-soft: var(--color-fill);
+}
+
+.fame small {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+
+.fame .level-bar {
+  margin-bottom: 0;
+}
+
+.fame-sides {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+/* 좋은 쪽과 나쁜 쪽의 비율 */
+.fame-balance {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-fill);
+}
+
+.fame-balance > i {
+  flex: 0 1 0;
+  background: var(--color-good);
+}
+
+.fame-balance > i + i {
+  background: var(--color-bad);
+}
+
+/* 대장간의 무기 강화 */
+.forge blockquote,
+.forge p {
+  margin: 0;
+}
+
+.forge-step {
+  color: var(--color-star);
+}
+
+.forge-pips {
+  display: flex;
+  gap: 5px;
+}
+
+.forge-pips > i {
+  width: 22px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--color-fill);
+}
+
+.forge-pips > [data-on='true'] {
+  background: var(--color-star);
+}
+
+.forge-next {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0;
+  text-align: center;
+}
+
+.forge-next > div {
+  padding: 8px 4px;
+  border-radius: var(--radius-small);
+  background: var(--color-fill);
+}
+
+.forge-next dt {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.forge-next dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.forge-result {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-small);
+  background: var(--color-bad-soft);
+}
+
+.forge-result > strong {
+  color: var(--color-bad);
+}
+
+[data-struck='success'] .forge-result {
+  background: var(--color-good-soft);
+}
+
+[data-struck='success'] .forge-result > strong {
+  color: var(--color-good);
+}
+
+.app .forge-rolling {
+  width: 100%;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  animation: forge-hit 0.35s ease-in 3;
+}
+
+@keyframes forge-hit {
+  70% {
+    transform: none;
+  }
+
+  85% {
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+/* 시나리오를 담은 책. 덮으면 세워 둔 책이고, 누르면 표지가 왼쪽으로 넘어가며 양쪽으로 펼쳐진다. */
+.bookshelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+}
+
+.app .book {
+  position: relative;
+  width: 208px;
+  height: 276px;
+  margin: 20px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  perspective: 1100px;
+}
+
+/* 책이 여러 권이면 나란히 세운다. */
+.app .book:not(:only-child) {
+  width: min(208px, 50% - 14px);
+  height: auto;
+  aspect-ratio: 208 / 276;
+}
+
+.app .book[aria-expanded='true'] {
+  width: 100%;
+  height: 92px;
+  margin: 0;
+}
+
+/* 종이. 덮여 있을 때는 오른쪽과 아래로 조금 삐져나온다. */
+.book-pages {
+  position: absolute;
+  inset: 5px -5px -5px 5px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border: 1px solid var(--color-paper-line);
+  border-radius: 4px 10px 10px 4px;
+  background: var(--color-paper);
+  color: var(--color-text);
+}
+
+.book[aria-expanded='true'] .book-pages {
+  inset: 0;
+  border: 3px solid var(--color-book);
+  border-radius: 10px;
+}
+
+.book-pages > span {
+  display: grid;
+  align-content: center;
+  padding: 0 18px;
+  opacity: 0;
+}
+
+.book[aria-expanded='true'] .book-pages > span {
+  opacity: 1;
+}
+
+/* 가운데 접힌 곳의 그늘 */
+.book-pages > span:first-child {
+  border-right: 1px solid var(--color-paper-line);
+  background: linear-gradient(to left, rgb(0 0 0 / 10%), transparent 22%);
+  text-align: left;
+}
+
+.book-pages > span:last-child {
+  background: linear-gradient(to right, rgb(0 0 0 / 10%), transparent 22%);
+  text-align: right;
+}
+
+.book-pages small {
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+
+.book-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 18px 0 30px;
+  border-radius: 5px 12px 12px 5px;
+  background: linear-gradient(to right, var(--color-book-deep) 14px, rgb(0 0 0 / 35%) 14px 16px, transparent 16px), var(--color-book);
+  box-shadow: 0 10px 22px rgb(0 0 0 / 22%);
+  color: var(--color-on-book);
+  backface-visibility: hidden;
+  transform-origin: left;
+}
+
+.book[aria-expanded='true'] .book-cover {
+  visibility: hidden;
+  transform: rotateY(-110deg);
+}
+
+/* 표지의 금박 테두리 */
+.book-cover::before {
+  position: absolute;
+  inset: 12px 12px 12px 26px;
+  border: 1.5px solid var(--color-book-line);
+  border-radius: 6px;
+  content: '';
+}
+
+.book-cover svg {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  color: var(--color-book-line);
+}
+
+.book-cover strong {
+  font-size: 1.35rem;
+}
+
+.book-cover small {
+  color: var(--color-book-line);
+  font-size: 0.88rem;
+}
+
+.app .book > .quest-mark {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app .book {
+    transition: width 0.3s ease, height 0.3s ease, margin 0.3s ease;
+  }
+
+  /* 펼칠 때는 표지가 먼저 넘어가고, 덮을 때는 책이 먼저 세워진다. */
+  .app .book[aria-expanded='true'] {
+    transition-delay: 0.2s;
+  }
+
+  .book-pages > span {
+    transition: opacity 0.2s ease 0.2s;
+  }
+
+  .book-cover {
+    transition: transform 0.3s ease-out 0.2s, visibility 0s linear 0.2s;
+  }
+
+  .book[aria-expanded='true'] .book-cover {
+    transition: transform 0.3s ease-in, visibility 0s linear 0.3s;
+  }
+
+  .app .choice.pouring {
+    animation: pour 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) calc(0.4s + var(--order) * 0.11s) backwards;
+  }
+
+  .app .book > .quest-mark {
+    animation: quest-pop 0.5s ease-out 0.3s backwards;
+  }
+}
+
+@keyframes pour {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.96);
+  }
+}
+
+/* 진엔딩을 본 시나리오의 별. 배드 엔딩을 뺀 나머지를 모두 보면 황금 별이 된다. 난이도 별과 헷갈리지 않게 동그란 배지에 넣는다. */
+.app .choice > .ending-star {
+  width: 36px;
+  height: 36px;
+  background: var(--color-fill);
+  color: var(--color-star-plain);
+}
+
+.app .choice > .ending-star.golden {
+  background: linear-gradient(120deg, var(--color-gold-soft), var(--color-gold-deep));
+  color: var(--color-gold-line);
+}
+
+.ending-star svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app .book.arriving {
+    --wait: 0.3s;
+  }
+
+  .app :is(.choice, .book).arriving {
+    --wait: calc(0.4s + var(--order) * 0.55s);
+
+    animation: quest-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.08) var(--wait) backwards;
+  }
+
+  .arriving > .quest-mark {
+    animation: quest-pop 0.5s ease-out calc(var(--wait) + 0.45s) backwards;
+  }
+}
+
+@keyframes quest-in {
+  from {
+    opacity: 0;
+    transform: translateX(105%);
+  }
+}
+
+@keyframes quest-pop {
+  0% {
+    transform: scale(0);
+  }
+
+  55% {
+    transform: scale(1.45) rotate(-12deg);
+  }
+
+  80% {
+    transform: scale(0.9) rotate(6deg);
+  }
+}
+
+/* 혼자서 조종할 파티 고르기 */
+.app .cast-title {
+  margin: 4px 0 -4px;
+  font-size: 1rem;
+}
+
+.cast-title small {
+  margin-left: 6px;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.cast-row {
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.cast-row[data-picked='true'] {
+  border-color: var(--color-accent);
+}
+
+.app .cast-row > .cast-pick,
+.app .cast-row > .cast-pick:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.app .cast-row > .cast-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.cast-pick > span:not(.face, .cast-order) {
+  flex: 1;
+  min-width: 0;
+}
+
+.cast-pick small {
+  display: block;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.cast-order {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+
+.cast-weapon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 12px;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.cast-weapon select {
+  flex: 1;
+}
+
+/* 누구의 결과를 볼지 고르는 줄 */
+.result-crew {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.app .result-crew button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 6px;
+  border: 2px solid transparent;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.app .result-crew button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
+.result-crew strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-crew small {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+/* 결과 화면에서 이번에 오른 양 */
+.app .gained {
+  color: var(--color-good);
+}
+
+.box > .people > li {
+  padding: 4px 0;
+}
+
+.people .tag,
+.fame .tag {
+  margin-left: 6px;
+}
+
+.app .fame-sides > span:last-child .gained {
+  color: var(--color-bad);
+}
+
+/* 생년월일: 년·월·일 세 칸을 한 줄에 */
+.birth {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.birth legend {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.birth .field input {
+  background: var(--color-surface);
+}
+
+.birth .field {
+  min-width: 0;
+}
+
+.birth .field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.birth-warning {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}

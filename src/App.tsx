@@ -1,0 +1,441 @@
+import { useEffect, useState } from 'react'
+import { loadAccount, markAge } from './account.ts'
+import CharacterCreate, { CREATE_STEPS } from './CharacterCreate.tsx'
+import CharacterGrow from './CharacterGrow.tsx'
+import CharacterList from './CharacterList.tsx'
+import { loadRoster, saveRoster, type Character, type Mode, type Play, type Roster } from './characters.ts'
+import Endings from './Endings.tsx'
+import { buyWeapon, finishAdventure, giveUp } from './growth.ts'
+import CharacterReallocate from './CharacterReallocate.tsx'
+import Lobby from './Lobby.tsx'
+import ModeSelect from './ModeSelect.tsx'
+import Birth from './Birth.tsx'
+import Nickname from './Nickname.tsx'
+import PartyCast from './PartyCast.tsx'
+import PartyEntry from './PartyEntry.tsx'
+import PartyResult from './PartyResult.tsx'
+import People from './People.tsx'
+import { practiceMates, quitPlay, startParty, startPlay as startSolo } from './play.ts'
+import type { Ending, MemberOver, PlayResult } from './playResult.ts'
+import { canPractice, castOf, loadCast, saveCast, type Cast } from './practice.ts'
+import { markStarted } from './quests.ts'
+import { fillRecords } from './records.ts'
+import Result from './Result.tsx'
+import { hostScenarioId, roomCode } from './sampleLobby.ts'
+import Rulebook, { RulebookOver } from './Rulebook.tsx'
+import ScenarioSelect from './ScenarioSelect.tsx'
+import Session from './Session.tsx'
+import Start from './Start.tsx'
+import WeaponShop from './WeaponShop.tsx'
+import WeaponSelect from './WeaponSelect.tsx'
+
+type Screen =
+  | { name: 'start' }
+  /** 처음 들어올 때 한 번 */
+  | { name: 'nickname' }
+  /** first: 첫 로그인이라 만들고 나면 놀이 방식 화면으로 간다. */
+  | { name: 'create'; first: boolean; step: number }
+  | { name: 'characters' }
+  | { name: 'grow'; id: string }
+  | { name: 'reallocate'; id: string }
+  | { name: 'shop'; id: string }
+  | { name: 'mode' }
+  | { name: 'endings' }
+  | { name: 'rulebook'; topic?: string }
+  | { name: 'party' }
+  /** 만난 인물과 호감도 */
+  | { name: 'people' }
+  /** open: 펼친 책의 제목 */
+  | { name: 'scenario'; mode: Mode | 'practice'; open?: string }
+  /** 혼자서 조종할 캐릭터들 고르기 */
+  | { name: 'cast'; scenarioId: string; title: string; players: { min: number; max: number } }
+  | { name: 'weapon'; scenarioId: string; title: string }
+  | { name: 'lobby'; code: string; scenarioId: string; isHost: boolean }
+  /** 어떤 판인지는 캐릭터의 play에 있다. rules: 위에 겹쳐 연 룰북과 읽고 있는 주제 */
+  | { name: 'session'; rules?: { topic?: string } }
+  | { name: 'result'; result: PlayResult }
+
+// 지금 화면을 브라우저 방문 기록에 담는다. 휴대폰의 뒤로 가기와 새로고침이 그대로 된다.
+function currentScreen(): Screen {
+  return (history.state as Screen | null) ?? { name: 'start' }
+}
+
+export default function App() {
+  const [screen, setScreen] = useState(currentScreen)
+  const [roster, setRoster] = useState(loadRoster)
+  const [account, setAccount] = useState(loadAccount)
+  // 이 화면을 열어 둔 동안만 기억한다. 새로 고치면 다시 확인한다.
+  const [ageChecked, setAgeChecked] = useState(false)
+  const character = roster.characters.find((c) => c.id === roster.selectedId)
+
+  useEffect(() => {
+    const onPopState = () => setScreen(currentScreen())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  // 하던 판이 있으면 새 판을 고르는 화면 대신 이어 하기와 포기하기가 있는 화면을 보여 준다.
+  const isBlocked = Boolean(character?.play) && ['party', 'scenario', 'weapon', 'cast', 'lobby'].includes(screen.name)
+
+  // 방문 기록도 바꿔 둔다. 그대로 두면 캐릭터를 바꾸고 돌아올 때 고르던 화면이 갑자기 나온다.
+  useEffect(() => {
+    if (!isBlocked) return
+    history.replaceState({ name: 'mode' }, '')
+  }, [isBlocked])
+
+  // 인지도가 없던 때의 캐릭터를 한 번 채운다. 기다리는 동안 바뀐 것은 덮어쓰지 않는다.
+  useEffect(() => {
+    void Promise.all(loadRoster().characters.map(fillRecords)).then((filled) => {
+      setRoster((latest) => {
+        if (!latest.characters.some((one) => !one.renown)) return latest
+        const next = { ...latest, characters: latest.characters.map((one) => {
+          const { renown, bonds } = filled.find(({ id }) => id === one.id) ?? {}
+          return one.renown || !renown ? one : { ...one, renown, bonds: one.bonds ?? bonds }
+        }) }
+        saveRoster(next)
+        return next
+      })
+    })
+  }, [])
+
+  function show(next: Screen) {
+    setScreen(next)
+    window.scrollTo(0, 0)
+  }
+
+  function go(next: Screen) {
+    history.pushState(next, '')
+    show(next)
+  }
+
+  function replace(next: Screen) {
+    history.replaceState(next, '')
+    show(next)
+  }
+
+  const back = () => history.back()
+
+  function updateRoster(next: Roster) {
+    setRoster(next)
+    saveRoster(next)
+  }
+
+  function addCharacter(added: Character, first: boolean) {
+    updateRoster({ characters: [...roster.characters, added], selectedId: added.id })
+    // 뒤로 가도 만들기 화면이 다시 나오지 않게 만들기 전 화면까지 돌아간다.
+    if (first) window.addEventListener('popstate', () => go({ name: 'mode' }), { once: true })
+    history.go(-CREATE_STEPS)
+  }
+
+  function changeCharacter(changed: Character) {
+    updateRoster({ ...roster, characters: roster.characters.map((c) => (c.id === changed.id ? changed : c)) })
+  }
+
+  function startPlay(play: Play) {
+    if (!character) return
+    markStarted(character.id, play.scenarioId)
+    changeCharacter({ ...character, play })
+    go({ name: 'session' })
+  }
+
+  /** 하던 판이 혼자서 여럿을 조종하는 파티면 그 파티 */
+  function crewOf(one: Character | undefined) {
+    if (one?.play?.mode !== 'party') return null
+    const crew = castOf(loadCast(), roster)
+    return crew.some(({ character: { id } }) => id === one.id) ? crew : null
+  }
+
+  /** 함께 간 내 캐릭터 모두에 하던 판을 적는다. 연습용 동료는 적지 않는다. */
+  function startCrew(cast: Cast, scenarioId: string, title: string) {
+    const weaponOf = new Map(cast.map(({ characterId, weapon }) => [characterId, weapon]))
+    const characters = roster.characters.map((c) => (weaponOf.has(c.id) ? { ...c, play: { mode: 'party' as const, scenarioId, title, weapon: weaponOf.get(c.id)! } } : c))
+    const selectedId = weaponOf.has(roster.selectedId ?? '') ? roster.selectedId : characters.find(({ id }) => weaponOf.has(id))!.id
+    saveCast(cast)
+    updateRoster({ characters, selectedId })
+    go({ name: 'session' })
+  }
+
+  function finishCrew(ending: Ending, members: MemberOver[]) {
+    const { play } = character!
+    const overOf = new Map(members.map(({ characterId, over }) => [characterId, over]))
+    const characters = roster.characters.map((c) => {
+      const over = overOf.get(c.id)
+      return over && c.play ? finishAdventure(c, over) : c
+    })
+    updateRoster({ ...roster, characters })
+    saveCast([])
+    const seen = members.map((member) => ({ ...member, seenEndings: characters.find(({ id }) => id === member.characterId)?.endings[play!.scenarioId] }))
+    const first = seen.find(({ characterId }) => characterId === character!.id) ?? seen[0]
+    replace({ name: 'result', result: { ...ending, members: seen, over: first.over, seenEndings: first.seenEndings, characterId: first.characterId, title: play!.title, party: true } })
+  }
+
+  function finishPlay(ending: Ending) {
+    if (!character?.play) return
+    if (ending.members?.length) return finishCrew(ending, ending.members)
+    const { mode, scenarioId, title } = character.play
+    const finished = finishAdventure(character, ending.over)
+    changeCharacter(finished)
+    // 뒤로 가도 끝난 판이 다시 열리지 않게 바꿔 끼운다.
+    replace({ name: 'result', result: { ...ending, characterId: character.id, title, party: mode === 'party', seenEndings: finished.endings[scenarioId] } })
+  }
+
+  function revealSecret(result: PlayResult, secretId: number) {
+    const secrets = result.secrets.map((dice) => (dice.id === secretId ? { ...dice, secret: false } : dice))
+    const next: Screen = { name: 'result', result: { ...result, secrets } }
+    history.replaceState(next, '')
+    setScreen(next)
+  }
+
+  /** 파티의 결과 화면에서 다른 캐릭터의 결과를 본다. */
+  function showMember(result: PlayResult, characterId: string) {
+    const member = result.members?.find((one) => one.characterId === characterId)
+    if (!member) return
+    const next: Screen = { name: 'result', result: { ...result, characterId, over: member.over, seenEndings: member.seenEndings } }
+    history.replaceState(next, '')
+    setScreen(next)
+  }
+
+  async function giveUpPlay(id: string) {
+    const quitter = roster.characters.find((c) => c.id === id)
+    // 혼자서 조종하던 파티는 모두 함께 포기한다.
+    const quitters = crewOf(quitter)?.map(({ character: one }) => one.id) ?? [id]
+    const cost = await quitPlay(quitter?.play?.playId)
+    if (quitters.length > 1) saveCast([])
+    const costOf = (characterId: string) => cost.members?.find((one) => one.characterId === characterId) ?? cost
+    // 기다리는 동안 바뀐 것을 덮어쓰지 않게 지금 값에서 고친다.
+    setRoster((latest) => {
+      const next = { ...latest, characters: latest.characters.map((c) => (quitters.includes(c.id) && c.play ? giveUp(c, costOf(c.id)) : c)) }
+      saveRoster(next)
+      return next
+    })
+  }
+
+  function deleteCharacter(id: string) {
+    const characters = roster.characters.filter((c) => c.id !== id)
+    const selectedId = roster.selectedId === id ? (characters[0]?.id ?? null) : roster.selectedId
+    updateRoster({ characters, selectedId })
+  }
+
+  const characterList = (
+    <CharacterList
+      roster={roster}
+      onBack={back}
+      onPick={(id) => { updateRoster({ ...roster, selectedId: id }); back() }}
+      onGrow={(id) => go({ name: 'grow', id })}
+      onShop={(id) => go({ name: 'shop', id })}
+      onDelete={deleteCharacter}
+      onCreate={() => go({ name: 'create', first: false, step: 0 })}
+      onContinue={(id) => { updateRoster({ ...roster, selectedId: id }); go({ name: 'session' }) }}
+      onGiveUp={(id) => { void giveUpPlay(id) }}
+    />
+  )
+
+  /** 로그인하고 나서 처음 보는 화면 */
+  const firstScreen: Screen = roster.characters.length ? { name: 'mode' } : { name: 'create', first: true, step: 0 }
+
+  const modeSelect = (
+    <ModeSelect
+      account={account}
+      character={character}
+      onBack={back}
+      onCharacters={() => go({ name: 'characters' })}
+      onEndings={() => go({ name: 'endings' })}
+      onRulebook={() => go({ name: 'rulebook' })}
+      onPick={(mode) => go(mode === 'solo' ? { name: 'scenario', mode } : { name: 'party' })}
+      onContinue={() => go({ name: 'session' })}
+      onGiveUp={() => { if (character) void giveUpPlay(character.id); replace({ name: 'mode' }) }}
+    />
+  )
+
+  if (isBlocked) return modeSelect
+
+  switch (screen.name) {
+    case 'start':
+      // 임시: 구글 로그인을 붙이면 로그인에 성공했을 때만 넘어간다.
+      return (
+        <Start onEnter={() => go(account?.ageOk ? firstScreen : { name: 'nickname' })} />
+      )
+    case 'nickname':
+      if (!ageChecked) return <Birth onBack={back} onDone={() => {
+        setAgeChecked(true)
+        // 전에 만든 계정은 나이만 한 번 확인하고 그대로 들어간다.
+        if (account) { setAccount(markAge(account)); replace(firstScreen) }
+      }} />
+      return <Nickname onBack={back} onDone={(added) => { setAccount(added); replace(firstScreen) }} />
+    case 'create':
+      return (
+        <CharacterCreate
+          step={screen.step}
+          onBack={back}
+          onNext={() => go({ ...screen, step: screen.step + 1 })}
+          onCreate={(added) => addCharacter(added, screen.first)}
+        />
+      )
+    case 'characters':
+      return characterList
+    case 'grow': {
+      const growing = roster.characters.find((c) => c.id === screen.id)
+      // 지웠거나 모험 중인 캐릭터의 화면으로 방문 기록을 따라 돌아온 경우
+      if (!growing || growing.play) return characterList
+      return (
+        <CharacterGrow
+          character={growing}
+          onBack={back}
+          onChange={changeCharacter}
+          onReallocate={() => go({ name: 'reallocate', id: growing.id })}
+        />
+      )
+    }
+    case 'reallocate': {
+      const target = roster.characters.find((c) => c.id === screen.id)
+      if (!target || target.play) return characterList
+      return (
+        <CharacterReallocate
+          character={target}
+          onBack={back}
+          onDone={(changed) => { changeCharacter(changed); back() }}
+        />
+      )
+    }
+    case 'shop': {
+      const buyer = roster.characters.find((c) => c.id === screen.id)
+      if (!buyer || buyer.play) return characterList
+      return <WeaponShop character={buyer} onBack={back} onBuy={(name) => changeCharacter(buyWeapon(buyer, name))} onChange={changeCharacter} />
+    }
+    case 'mode':
+      return modeSelect
+    case 'endings':
+      return character ? <Endings character={character} onBack={back} /> : modeSelect
+    case 'party':
+      // 임시: 서버를 붙이면 코드가 맞는지 확인하고 들어간다.
+      return (
+        <PartyEntry
+          onBack={back}
+          onCreate={() => go({ name: 'scenario', mode: 'party' })}
+          onPractice={canPractice ? () => go({ name: 'scenario', mode: 'practice' }) : undefined}
+          onJoin={(code) => go({ name: 'lobby', code, scenarioId: hostScenarioId, isHost: false })}
+        />
+      )
+    case 'scenario':
+      return (
+        <ScenarioSelect
+          mode={screen.mode}
+          character={character}
+          onBack={back}
+          open={screen.open}
+          onOpen={(open) => { history.pushState({ ...screen, open }, ''); setScreen({ ...screen, open }) }}
+          onPeople={() => go({ name: 'people' })}
+          onOnly={({ id, title }) => replace({ name: 'weapon', scenarioId: id, title })}
+          onPick={({ id, title, players = { min: 2, max: 4 } }) =>
+            go(screen.mode === 'solo' ? { name: 'weapon', scenarioId: id, title }
+              : screen.mode === 'practice' ? { name: 'cast', scenarioId: id, title, players }
+                : { name: 'lobby', code: roomCode, scenarioId: id, isHost: true })}
+        />
+      )
+    case 'rulebook':
+      return (
+        <Rulebook
+          topic={screen.topic}
+          onTopic={(topic) => go({ name: 'rulebook', topic })}
+          onNext={(topic) => replace({ name: 'rulebook', topic })}
+          onBack={back}
+        />
+      )
+    case 'people':
+      return character ? <People character={character} onBack={back} /> : modeSelect
+    case 'cast':
+      return (
+        <PartyCast
+          characters={roster.characters}
+          selectedId={roster.selectedId}
+          title={screen.title}
+          players={screen.players}
+          onBack={back}
+          onStart={(cast) => startCrew(cast, screen.scenarioId, screen.title)}
+        />
+      )
+    case 'weapon':
+      if (!character) return modeSelect
+      return (
+        <WeaponSelect
+          character={character}
+          title={screen.title}
+          onBack={back}
+          onShop={() => go({ name: 'shop', id: character.id })}
+          onStart={(weapon) => startPlay({ mode: 'solo', scenarioId: screen.scenarioId, title: screen.title, weapon })}
+        />
+      )
+    case 'lobby':
+      return (
+        <Lobby
+          code={screen.code}
+          scenarioId={screen.scenarioId}
+          isHost={screen.isHost}
+          character={character}
+          onLeave={back}
+          onStart={(title) => startPlay({ mode: 'party', scenarioId: screen.scenarioId, title, weapon: '' })}
+        />
+      )
+    case 'session': {
+      // 끝났거나 포기한 판으로 방문 기록을 따라 돌아온 경우
+      if (!character?.play) return modeSelect
+      const { play } = character
+      const crew = crewOf(character)
+      // 룰북을 열고 닫을 때 뒤의 모험 화면이 움직이지 않게 go 대신 쓴다.
+      const read = (topic?: string) => {
+        const next: Screen = { name: 'session', rules: { topic } }
+        history.pushState(next, '')
+        setScreen(next)
+      }
+      return (
+        <>
+          <Session
+            character={character}
+            play={play}
+            crew={crew?.map(({ character: one }) => one)}
+            onStart={() => (crew ? startParty(play.scenarioId, crew) : startSolo(play.scenarioId, play.weapon, character))}
+            onPlayId={(playId) => {
+              const players = crew?.map(({ character: one }) => one.id) ?? [character.id]
+              updateRoster({ ...roster, characters: roster.characters.map((c) => (players.includes(c.id) && c.play ? { ...c, play: { ...c.play, playId } } : c)) })
+            }}
+            onBack={back}
+            onRulebook={() => read()}
+            onEnd={finishPlay}
+          />
+          {screen.rules && (
+            <RulebookOver
+              topic={screen.rules.topic}
+              onTopic={read}
+              onNext={(topic) => {
+                const next: Screen = { name: 'session', rules: { topic } }
+                history.replaceState(next, '')
+                setScreen(next)
+              }}
+              onBack={back}
+            />
+          )}
+        </>
+      )
+    }
+    case 'result': {
+      const { result } = screen
+      const saved = roster.characters.find((c) => c.id === result.characterId)
+      const mate = result.members && practiceMates().find(({ id }) => id === result.characterId)
+      const played = saved ?? mate
+      // 지운 캐릭터의 결과로 방문 기록을 따라 돌아온 경우
+      if (!played) return modeSelect
+      return (
+        <Result
+          character={played}
+          result={result}
+          crew={result.members && <PartyResult result={result} onPick={(id) => showMember(result, id)} />}
+          unsaved={!saved}
+          onReveal={(secretId) => revealSecret(result, secretId)}
+          onGrow={() => go({ name: 'grow', id: played.id })}
+          onShop={() => go({ name: 'shop', id: played.id })}
+          onDone={() => replace({ name: 'mode' })}
+        />
+      )
+    }
+  }
+}

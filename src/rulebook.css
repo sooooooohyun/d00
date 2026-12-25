@@ -1,0 +1,170 @@
+/* 룰북: 주제를 고르는 화면과 읽는 화면 */
+.app.rulebook > p {
+  margin: 0 0 14px;
+}
+
+.topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 10px;
+}
+
+.app .topics > button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.topics .icon {
+  box-sizing: content-box;
+  margin-bottom: 8px;
+  padding: 9px;
+  border-radius: var(--radius-small);
+  background: var(--color-book);
+  color: var(--color-book-line);
+}
+
+.rulebook small {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.rulebook section {
+  margin-bottom: 12px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.rulebook h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.rulebook h2::before {
+  width: 4px;
+  height: 1em;
+  border-radius: 2px;
+  background: var(--color-book-line);
+  content: '';
+}
+
+.rulebook section > :not(h2) {
+  margin: 12px 0 0;
+  color: var(--color-text);
+  line-height: 1.65;
+}
+
+.rulebook ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.rulebook li::marker {
+  color: var(--color-book-line);
+}
+
+.rulebook blockquote {
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--color-paper);
+}
+
+.rulebook table {
+  width: 100%;
+  border-collapse: collapse;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  font-size: 0.92rem;
+}
+
+.rulebook :is(th, td) {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rulebook tr > :last-child {
+  padding-right: 0;
+}
+
+.rulebook tbody th {
+  min-width: 4em;
+}
+
+.rulebook thead th {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.rulebook tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.app .next-topic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px 18px;
+  text-align: left;
+}
+
+.next-topic small {
+  display: block;
+}
+
+/* 모험하는 화면을 덮는 룰북 */
+.rulebook-over {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* 모험하는 화면 위쪽의 물음표 */
+.help-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.8px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rulebook-over {
+    animation: rulebook-in 0.2s ease-out;
+  }
+}
+
+@keyframes rulebook-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
