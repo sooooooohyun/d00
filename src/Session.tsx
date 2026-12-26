@@ -60,6 +60,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   // 임시: 혼자 할 때와 혼자서 여럿을 조종할 때만 서버를 쓴다. 친구와 하는 파티는 아직 예시 데이터이고 주사위도 화면에서 굴린다.
   const live = solo || crew !== undefined
   const [server, setServer] = useState<PlayAnswer | null>(null)
+  /** 보낸 말을 서버 답이 오기 전에 먼저 보여 주는 한 줄. 답이 오면 서버의 기록으로 바뀐다. */
+  const [preview, setPreview] = useState<Omit<Entry, 'id'> | null>(null)
   const [reporting, setReporting] = useState<Entry | null>(null)
   const [reported, setReported] = useState<number[]>([])
   const crewState = server?.state.party ?? null
@@ -220,7 +222,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     const { speaker = 'GM', secret: hidden, combat: quick } = entry
     const skillText = /^(.*), 1d/.exec(entry.text)?.[1] ?? ''
     const next: Rolling = { asking: true, speaker, skill: skillText, secret: hidden, quick, dice }
-    const pressed = attackSkill !== undefined && (skillText === '' || skillText.startsWith(`${attackSkill} `))
+    const pressed = attackSkill !== undefined && (skillText === '' || skillText === '피해' || skillText.startsWith(`${attackSkill} `))
     if (myNames.includes(entry.speaker ?? '') && !pressed && !latestSettings.current.auto) {
       await new Promise<void>((resolve) => {
         startRoll.current = resolve
@@ -298,19 +300,23 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   }, [])
 
   /** onAccepted는 GM이 받아 줬을 때만 부른다. 되돌리거나 연결하지 못하면 쓴 글이 남는다. */
-  async function send(move: Move, onAccepted?: () => void) {
+  async function send(move: Move, onAccepted?: () => void, sent?: Omit<Entry, 'id'>, onRefused?: () => void) {
     if (!server || waiting) return
     if (diceSettings.sound) wakeSound()
     setWaiting(true)
+    if (sent) setPreview(sent)
     try {
       const stands = server.state.guard && server.state.combat
       const placed = stands && (move.type === '공격' || move.type === '행동' || move.type === '선언') ? { ...move, front } : move
       const answer = await act(server, placed)
+      // 서버의 기록에 내 말이 있으면 그것으로 바꾸고, 없는데 받아 줬으면 먼저 보인 그대로 남긴다.
+      setPreview(null)
+      if (sent && answer.accepted && !answer.entries.some((one) => one.speaker === sent.speaker && (one.kind === '대사' || one.kind === '선언'))) addEntries(sent)
       if (answer.accepted) {
         onAccepted?.()
         setFocus(false)
         setGiftOn(false)
-      }
+      } else onRefused?.()
       // 되돌려져도 닫는다. 열어 두면 공격 버튼이 계속 가려진다.
       setSuggestingInCombat(false)
       await showEntries(answer.entries, move.type === '공격' ? move.skill : undefined, answer.state.handouts)
@@ -320,6 +326,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
       // 가게에 들어가거나 값을 물었으면 글이 다 나온 뒤에 연다.
       if (shopOf(answer.state)?.open) setShopOpen(true)
     } catch (error) {
+      setPreview(null)
+      onRefused?.()
       addEntries(noticeOf(error))
     } finally {
       setWaiting(false)
@@ -385,11 +393,15 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
       const move: Move = mode === '대사'
         ? { type: '대사', freeText: value }
         : { type: '선언', freeText: value, skill, focus: focus && canFocus, ...(gift && { gift }) }
-      // 답을 기다리는 동안 고친 글은 지우지 않는다.
+      // 보내자마자 내 말을 먼저 띄우고 입력칸을 비운다. 못 보냈으면 글을 돌려 놓는다(그 사이 새로 쓴 글이 있으면 그대로 둔다).
+      const speaker = nowMember?.name ?? character.name
+      const shown: Omit<Entry, 'id'> = mode === '대사'
+        ? { kind: '대사', speaker, text: value }
+        : { kind: '선언', speaker, text: skill ? `${value} (${skill})` : value }
+      setText('')
       void send(move, () => {
-        setText((now) => (now.trim() === value ? '' : now))
         if (mode === '행동') setSkill('')
-      })
+      }, shown, () => setText((now) => now || value))
       return
     }
     if (mode === '대사') addEntries({ kind: '대사', speaker: character.name, text: value })
@@ -582,7 +594,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
 
       <section className="panel panel-rp" data-open={tab === 'rp'} aria-label="RP">
         <Log
-          count={entries.length * 4 + Number(rolling !== null) * 2 + Number(waiting)}
+          count={entries.length * 4 + Number(rolling !== null) * 2 + Number(waiting) + Number(preview !== null) * 4}
           onTap={() => skipPause.current()}
         >
           {entries.map((entry) => (
@@ -598,6 +610,16 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
               reported={reported.includes(entry.seq ?? -1)}
             />
           ))}
+          {preview && (
+            <RpEntry
+              key="preview"
+              entry={{ ...preview, id: -1 }}
+              mine
+              job={(crewState?.members ?? party).find((member) => member.name === preview.speaker)?.job}
+              onReveal={() => {}}
+              onHandout={() => {}}
+            />
+          )}
           {rolling?.asking && (
             <RollAsk
               rolling={rolling}
@@ -611,6 +633,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
           {rolling && !rolling.asking && (
             <DiceRoll
               speaker={rolling.speaker}
+              damage={rolling.skill === '피해'}
               dice={rolling.dice}
               secret={rolling.secret}
               quick={rolling.quick}
@@ -929,7 +952,7 @@ function RpEntry({ entry, mine, job, onReveal, handoutId, onHandout, onReport, r
     if (entry.secret) return <SecretDice entry={entry} onReveal={onReveal} />
     return (
       <div className="entry-dice">
-        <small>{entry.speaker ? `${entry.speaker}의 판정` : 'GM의 주사위'}</small>
+        <small>{entry.speaker ? `${entry.speaker}의 ${entry.text.startsWith('피해,') ? '피해' : '판정'}` : 'GM의 주사위'}</small>
         <DiceResult entry={entry} />
       </div>
     )
