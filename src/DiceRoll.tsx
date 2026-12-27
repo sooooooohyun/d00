@@ -82,13 +82,13 @@ export default function DiceRoll({ speaker, damage, dice, secret, quick, sound, 
           const hidden = dice.faces[i] === '?'
           const swapped = i === 0 && settled && dice.bonus?.wins
           return (
-            <span key={i} className={`die d${dice.sides}${swapped ? ' bonus' : ''}`} data-still={still}>
+            <span key={i} className={`die d${dice.sides}${swapped ? (dice.bonus?.penalty ? ' penalty' : ' bonus') : ''}`} data-still={still}>
               {swapped ? dice.bonus?.face : still || hidden ? dice.faces[i] : spin[i]}
             </span>
           )
         })}
         {dice.bonus && !settled && (
-          <span className="die d10 bonus" data-still={allStopped}>
+          <span className={`die d10 ${dice.bonus.penalty ? 'penalty' : 'bonus'}`} data-still={allStopped}>
             {allStopped ? dice.bonus.face : spin[2]}
           </span>
         )}

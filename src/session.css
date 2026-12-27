@@ -1992,3 +1992,17 @@
     white-space: nowrap;
   }
 }
+
+/* 불리함의 패널티 주사위는 빨간색이다. 더 나쁘면 첫 주사위를 바꾸고, 아니면 사라진다. */
+.die.penalty {
+  background: var(--color-bad);
+  animation: bonus-in 0.3s ease-out;
+}
+
+.bonus-note.penalty {
+  color: var(--color-bad);
+}
+
+.bonus-note.penalty .bonus-chip {
+  background: var(--color-bad);
+}

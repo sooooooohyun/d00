@@ -40,7 +40,7 @@ export type Dice = {
   plus?: number
   result?: Entry['result']
   /** 유리함의 보너스 주사위(십의 자리). wins가 참이면 더 낮아서 첫 주사위를 바꾼다. */
-  bonus?: { face: string; wins: boolean }
+  bonus?: { face: string; wins: boolean; penalty?: boolean }
 }
 
 /** 눈은 서버가 보낸 글에서 읽는다. 읽을 눈이 없으면 null */
@@ -50,8 +50,8 @@ export function diceOf({ text, result, secret }: Entry | Omit<Entry, 'id'>): Dic
   if (sides !== '100') return { sides: Number(sides), faces: [`${Number(value) - Number(plus ?? 0)}`], plus: plus ? Number(plus) : undefined, result }
   // 십의 자리와 일의 자리. 100은 00과 0이다.
   const roll = Number(value) % 100
-  // 서버는 “(유리함: 첫 주사위, 보너스 주사위)” 순서로 적는다. 합쳐서 낮은 쪽이 결과다.
-  const [, first, extra] = /\(유리함: (\d+), (\d+)\)/.exec(text) ?? []
+  // 서버는 “(유리함 또는 불리함: 첫 주사위, 덧붙인 주사위)” 순서로 적는다. 유리함은 낮은 쪽, 불리함은 높은 쪽이 결과다.
+  const [, kind, first, extra] = /\((유리함|불리함): (\d+), (\d+)\)/.exec(text) ?? []
   if (first && extra) {
     const a = Number(first) % 100
     const b = Number(extra) % 100
@@ -59,7 +59,7 @@ export function diceOf({ text, result, secret }: Entry | Omit<Entry, 'id'>): Dic
       sides: 10,
       faces: [`${Math.floor(a / 10)}0`, `${a % 10}`],
       result,
-      bonus: { face: `${Math.floor(b / 10)}0`, wins: Number(extra) < Number(first) },
+      bonus: { face: `${Math.floor(b / 10)}0`, wins: kind === '불리함' ? Number(extra) > Number(first) : Number(extra) < Number(first), penalty: kind === '불리함' },
     }
   }
   return { sides: 10, faces: [`${Math.floor(roll / 10)}0`, `${roll % 10}`], result }

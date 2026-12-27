@@ -1014,8 +1014,9 @@ function RolledText({ entry: { text, rolled } }: { entry: Entry }) {
 function DiceResult({ entry }: { entry: Entry }) {
   const [, skill, sides, roll, more] = /^(?:(.*), )?1d(\d+(?:\+\d+)?) = (\d+)(.*)$/.exec(entry.text) ?? []
   // 서버는 “(유리함: 첫 주사위, 보너스 주사위)”로 적는다. 보너스가 더 낮을 때만 바뀐 것이다.
-  const found = /\(유리함: (\d+), (\d+)\)/.exec(more ?? '')
-  const bonus = found && Number(found[2]) < Number(found[1]) ? found : null
+  const found = /\((유리함|불리함): (\d+), (\d+)\)/.exec(more ?? '')
+  const penalty = found?.[1] === '불리함'
+  const bonus = found && (penalty ? Number(found[3]) > Number(found[2]) : Number(found[3]) < Number(found[2])) ? found : null
   return (
     <>
       {entry.declared && <p>▶ {entry.declared}</p>}
@@ -1027,9 +1028,9 @@ function DiceResult({ entry }: { entry: Entry }) {
       ) : <p>{entry.text}</p>}
       {more && !bonus && <small>{more.trim()}</small>}
       {bonus && (
-        <small className="bonus-note">
-          <span className="bonus-chip">{bonus[2]}</span>
-          보너스 주사위가 더 좋아서 바뀌었어요. (처음 {bonus[1]})
+        <small className={penalty ? 'bonus-note penalty' : 'bonus-note'}>
+          <span className="bonus-chip">{bonus[3]}</span>
+          {penalty ? '불리한 주사위가 더 나빠서 바뀌었어요.' : '보너스 주사위가 더 좋아서 바뀌었어요.'} (처음 {bonus[2]})
         </small>
       )}
       {entry.result && <strong className="dice-grade" data-grade={entry.result}>{entry.result}</strong>}
