@@ -43,7 +43,8 @@ function blockOf(text: string): Block {
   return { kind: 'text', text }
 }
 
-export const topics: Topic[] = text.replace(/\r/g, '').replace(/<!--[^]*?-->/g, '').split(/^## /m).slice(1).map((topic) => {
+/** rulebook.md와 같은 모양의 글에서 주제를 읽는다. 서버가 주는 글(스킬 만들기)도 이 모양이다. */
+export const parseTopics = (raw: string): Topic[] => raw.replace(/\r/g, '').replace(/<!--[^]*?-->/g, '').split(/^## /m).slice(1).map((topic) => {
   const [head, ...sections] = topic.split(/^### /m)
   const [title, icon, about] = head.trim().split(' | ')
   return {
@@ -56,3 +57,5 @@ export const topics: Topic[] = text.replace(/\r/g, '').replace(/<!--[^]*?-->/g, 
     }),
   }
 })
+
+export const topics: Topic[] = parseTopics(text)

@@ -7,6 +7,7 @@ import FameBox from './FameBox.tsx'
 import { forgingsOf } from './forge.ts'
 import { titleOf } from './growth.ts'
 import Person from './Person.tsx'
+import SkillIntro from './SkillIntro.tsx'
 import type { PlayResult } from './playResult.ts'
 import { rumorOf, startGold, totalsOf } from './rules.ts'
 import type { Entry } from './sampleSession.ts'
@@ -31,9 +32,14 @@ export default function Result({ character, result, crew, unsaved = false, onRev
   const golden = isTrueEnding(ending)
   const gmSecrets = over.secrets ?? []
   const { skills } = totalsOf(character)
+  // 스킬 만들기가 처음 열린 결과에서만, 캐릭터마다 한 번 알린다.
+  const introKey = `skill-intro:${character.id}`
+  const [intro, setIntro] = useState(() => Boolean(over.skillMaking) && !seenIntro(introKey))
+  const closeIntro = () => { markIntro(introKey); setIntro(false) }
 
   return (
     <main className="app">
+      {intro && <SkillIntro onGrow={() => { closeIntro(); onGrow() }} onClose={closeIntro} />}
       {party && !crew && <p className="temp-note">임시 결과예요. 함께 하기는 아직 예시 화면이에요.</p>}
       <div className="stack">
         {crew}
@@ -169,4 +175,20 @@ function SecretRow({ dice, onReveal }: { dice: Entry; onReveal: () => void }) {
       )}
     </div>
   )
+}
+
+function seenIntro(key: string) {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markIntro(key: string) {
+  try {
+    localStorage.setItem(key, '1')
+  } catch {
+    // 저장하지 못하면 다음에 한 번 더 보일 뿐이다.
+  }
 }

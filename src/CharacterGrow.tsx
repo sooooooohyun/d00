@@ -3,6 +3,8 @@ import Face from './Face.tsx'
 import { fameOf } from './fame.ts'
 import FameBox from './FameBox.tsx'
 import { groupsOf } from './groups.ts'
+import MadeGrow from './MadeGrow.tsx'
+import { useMadeBook } from './useMadeBook.ts'
 import { MAX_SKILL, MAX_VITAL_UPS, raiseSkill, raiseVital, skillCost, titleOf, VITAL_COST } from './growth.ts'
 import { rumorOf, skills, stats, TOTAL_POINTS, totalsOf } from './rules.ts'
 import ScreenHead from './ScreenHead.tsx'
@@ -20,6 +22,7 @@ export default function CharacterGrow({ character, onBack, onChange, onReallocat
   const vitalUps = character.hpUps + character.mindUps
   const totals = totalsOf(character)
   const fame = fameOf(character)
+  const madeBook = useMadeBook(character)
 
   return (
     <main className="app">
@@ -73,6 +76,8 @@ export default function CharacterGrow({ character, onBack, onChange, onReallocat
             </ul>
           ))}
         </section>
+
+        {madeBook && <MadeGrow character={character} book={madeBook} onChange={onChange} />}
 
         <section className="stack" aria-label="최대 체력과 이성치">
           <h2>최대 체력과 이성치</h2>

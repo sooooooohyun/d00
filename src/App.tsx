@@ -23,6 +23,8 @@ import { fillRecords } from './records.ts'
 import Result from './Result.tsx'
 import { hostScenarioId, roomCode } from './sampleLobby.ts'
 import Rulebook, { RulebookOver } from './Rulebook.tsx'
+import { parseTopics } from './rulebook.ts'
+import { useMadeBook } from './useMadeBook.ts'
 import ScenarioSelect from './ScenarioSelect.tsx'
 import Session from './Session.tsx'
 import Start from './Start.tsx'
@@ -67,6 +69,9 @@ export default function App() {
   // 이 화면을 열어 둔 동안만 기억한다. 새로 고치면 다시 확인한다.
   const [ageChecked, setAgeChecked] = useState(false)
   const character = roster.characters.find((c) => c.id === roster.selectedId)
+  // 스킬 만들기가 열린 캐릭터에게만 룰북 맨 아래에 절이 붙는다.
+  const madeBook = useMadeBook(character)
+  const extraTopics = madeBook ? parseTopics(madeBook.chapter) : undefined
 
   useEffect(() => {
     const onPopState = () => setScreen(currentScreen())
@@ -336,6 +341,7 @@ export default function App() {
       return (
         <Rulebook
           topic={screen.topic}
+          extra={extraTopics}
           onTopic={(topic) => go({ name: 'rulebook', topic })}
           onNext={(topic) => replace({ name: 'rulebook', topic })}
           onBack={back}
@@ -405,6 +411,7 @@ export default function App() {
           {screen.rules && (
             <RulebookOver
               topic={screen.rules.topic}
+              extra={extraTopics}
               onTopic={read}
               onNext={(topic) => {
                 const next: Screen = { name: 'session', rules: { topic } }

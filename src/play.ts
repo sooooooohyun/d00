@@ -5,6 +5,7 @@ import type { Bond, BondGain } from './bonds.ts'
 import { fresh, type Character, type EndingKind } from './characters.ts'
 import type { FameGain } from './fame.ts'
 import type { Hunt } from './hunt.ts'
+import type { MadeView } from './made.ts'
 import { elements, jobs, noPoints, races, recommendSkills, recommendStats, SHOP_OPEN, type Points, type SkillName, type Stats } from './rules.ts'
 import type { Entry } from './sampleSession.ts'
 
@@ -21,7 +22,7 @@ export type Scenario = {
   /** 파티 시나리오면 캐릭터의 수. getPartyScenarios에서만 온다. */
   players?: { min: number; max: number }
   /** 다른 시나리오의 엔딩을 보거나 인지도 레벨이 되어야 열리면 그 조건. 잠겼는지는 lockOf로 본다. */
-  needs?: { scenarioId?: string; renown?: number; text: string } | null
+  needs?: { scenarioId?: string; ending?: string; renown?: number; text: string } | null
 }
 
 /** 이 캐릭터에게 잠겨 있으면 보여 줄 글, 열려 있으면 null. 조건은 서버의 isOpened와 같다. */
@@ -29,7 +30,7 @@ export function lockOf(scenario: Scenario, character: Character | null | undefin
   const { needs } = scenario
   if (!needs) return null
   if (needs.renown) return (character?.renown?.level ?? 1) >= needs.renown ? null : needs.text
-  if (character?.endings[needs.scenarioId ?? '']?.some(({ kind }) => kind !== '배드')) return null
+  if (character?.endings[needs.scenarioId ?? '']?.some(({ id, kind }) => (needs.ending ? id === needs.ending : kind !== '배드'))) return null
   return needs.text
 }
 
@@ -39,6 +40,8 @@ export type Pending = { kind: '강행' | '엔딩' | '되묻기'; text: string; y
 export type Combat = {
   /** 1부터. 한 번 고르면 라운드가 끝까지 처리된다. */
   round: number
+  /** 적을 세는 말. 마리, 명 */
+  unit?: string
   /** 살아 있는 적 */
   enemies: { id: string; name: string; hp: number; hpMax: number }[]
   /** damage는 1d6+2 같은 글 */
@@ -89,6 +92,8 @@ export type Over = {
   renown?: FameGain
   /** 가진 무기를 다시 강화할 수 있게 되는지 */
   forge?: boolean
+  /** 이번에 처음으로 스킬 만들기가 열렸을 때만 온다. 전에는 화면 어디에도 알리지 않는다. */
+  skillMaking?: boolean
 }
 
 export type Treasure = { name: string; place: string }
@@ -143,6 +148,14 @@ export type Party = {
   gift: { title: string } | null
 }
 
+/** plan은 찾은 계획서 조각, cart는 마차가 떠나기까지 남은 라운드(stopped면 떠나지 못한다), hired는 고용한 동료의 이름, spot은 다음 ‘눈에 띔’ 주사위의 면 수 */
+export type Ledger = {
+  spot?: number
+  plan?: { found: number; of: number }
+  cart?: { left: number; stopped?: boolean }
+  hired?: string
+}
+
 export type PlayState = {
   turnNo: number
   title: string
@@ -155,6 +168,10 @@ export type PlayState = {
   party?: Party | null
   /** 책 2권의 사냥대회에서만 온다. */
   hunt?: Hunt
+  /** 이 캐릭터가 합쳐서 만든 것. 없으면 오지 않는다. why는 지금 못 쓰는 까닭 */
+  made?: (MadeView & { why?: string })[]
+  /** ‘장부의 뒷장’에서만 온다. */
+  ledger?: Ledger
   hp: number
   hpMax: number
   mind: number
@@ -210,9 +227,9 @@ export function getScenarios(character?: Character) {
 
 /** 임시: 로그인을 붙이면 characterId만 보낸다. 합계는 보내지 않고 서버가 다시 계산한다. */
 export function sentOf(scenarioId: string, character: Character) {
-  const { name, race, job, elements, addedStats, addedSkills, bonus, raised, hpUps, mindUps, fist, exp, wealth, weapons, rewards, reputation, tried, names, bondBox, renown, forge } = character
+  const { name, race, job, elements, addedStats, addedSkills, bonus, raised, hpUps, mindUps, fist, exp, wealth, weapons, rewards, reputation, tried, names, bondBox, renown, forge, skillMaking, made } = character
   return {
-    name, race, job, elements, addedStats, addedSkills, bonus, raised, hpUps, mindUps, fist, exp, wealth, rewards, reputation, tried, names, bondBox, renown, forge,
+    name, race, job, elements, addedStats, addedSkills, bonus, raised, hpUps, mindUps, fist, exp, wealth, rewards, reputation, tried, names, bondBox, renown, forge, skillMaking, made,
     seen: seenBy(character),
     // 임시: 무기를 살 수 있게 되기 전에는 산 무기를 검사하지 않는다.
     weapons: SHOP_OPEN ? weapons : undefined,
@@ -271,8 +288,9 @@ export type Move =
   /** 구매 창에서 고른 물건. 값은 서버가 다시 본다. */
   | { type: '사기'; targetId: string }
   /** 맞는 기능이 없으면 능력치도 고를 수 있다. focus는 집중(기력 1) */
-  | { type: '선언'; freeText: string; skill: string; focus: boolean; front?: boolean; gift?: boolean }
-  | { type: '행동'; targetId: string; skill: string; focus: boolean; front?: boolean; gift?: boolean }
+  | { type: '선언'; freeText: string; skill: string; focus: boolean; front?: boolean; gift?: boolean; made?: string }
+  /** made는 state.made의 kind. 기력 1을 쓰고, 집중이나 직업 능력과 함께 보내지 못한다. */
+  | { type: '행동'; targetId: string; skill: string; focus: boolean; front?: boolean; gift?: boolean; made?: string }
   /** 증거 카드 내밀기. 판정이 없으면 skill은 빈칸 */
   | { type: '내밀기'; cards: string[]; skill: string; focus: boolean }
   /** 뒷면이 있는 핸드아웃을 뒤집어 모두에게 보인다. 되돌릴 수 없다. */
@@ -280,7 +298,7 @@ export type Move =
   | { type: '이동'; targetId: string }
   /** 사냥대회에서 발자국 고르기 */
   | { type: '발자국'; targetId: string }
-  | { type: '공격'; targetId: string; skill: string; ability: boolean; front?: boolean }
+  | { type: '공격'; targetId: string; skill: string; ability: boolean; front?: boolean; made?: string }
   | { type: '확인'; yes: boolean }
   /** 함께 하기: 조종하는 캐릭터 바꾸기(차례를 쓰지 않는다), 이번 라운드의 공격을 대신 받기 */
   | { type: '바꾸기' | '지키기'; targetId: string }

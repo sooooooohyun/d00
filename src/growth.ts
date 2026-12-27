@@ -77,7 +77,7 @@ export function applyStrike(character: Character, { kind, step, ready, wealth, n
 export function reallocate(character: Character, addedStats: Stats, addedSkills: Points): Character {
   return {
     ...character, addedStats, addedSkills,
-    raised: noPoints, hpUps: 0, mindUps: 0, fist: 0,
+    raised: noPoints, hpUps: 0, mindUps: 0, fist: 0, made: character.made && [],
     exp: character.exp + character.expSpent, expSpent: 0,
   }
 }
@@ -107,6 +107,7 @@ export function finishAdventure(character: Character, over: Over): Character {
     renown: over.renown ? renownOf(over.renown) : character.renown,
     // 배드 엔딩이 아니면 가진 무기를 모두 한 번씩 다시 두드려 볼 수 있다. 안 쓴 기회는 쌓이지 않는다.
     forge: over.forge && character.forge ? Object.fromEntries(Object.entries(character.forge).map(([kind, one]) => [kind, { ...one, ready: true }])) : character.forge,
+    skillMaking: character.skillMaking || over.skillMaking,
     names: [...new Set([...(character.names ?? []), ...(over.names ?? [])])],
     endings: {
       ...character.endings,

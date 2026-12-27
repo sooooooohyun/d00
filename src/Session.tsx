@@ -8,6 +8,8 @@ import Face from './Face.tsx'
 import HandoutText from './HandoutText.tsx'
 import { followTrack, huntOf } from './hunt.ts'
 import { HuntBar, TrackPicker } from './HuntPanels.tsx'
+import { LedgerBar } from './LedgerPanels.tsx'
+import { MadeBar } from './MadePanels.tsx'
 import Icon from './Icon.tsx'
 import NpcFace from './NpcFace.tsx'
 import { act, getPlay, type Move, type PlayAnswer, type PlayState } from './play.ts'
@@ -89,6 +91,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const [secret, setSecret] = useState(false)
   // 집중: 기력 1을 쓰고 유리하게 굴린다.
   const [focus, setFocus] = useState(false)
+  /** 고른 만든 스킬(state.made의 kind). 비면 쓰지 않는다. */
+  const [madeKind, setMadeKind] = useState('')
   // 종족 카드: 한 판에 한 번 굴리지 않고 해낸다.
   const [giftOn, setGiftOn] = useState(false)
   const [ending, setEnding] = useState(false)
@@ -130,7 +134,10 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
 
   const state = server?.state ?? null
   const handouts = live ? (state?.handouts ?? []).map((handout) => toCard(handout, myName)) : sampleHandouts
-  const canFocus = state?.can.focus ?? false
+  const madeList = state?.made ?? []
+  // 고른 스킬이 없어졌거나 지금 못 쓰면 고른 것을 푼다.
+  const madePicked = madeList.some(({ kind, why }) => kind === madeKind && !why) ? madeKind : ''
+  const canFocus = (state?.can.focus ?? false) && madePicked === ''
   const fighting = Boolean(state?.combat)
   const hunt = huntOf(state)
   const shop = shopOf(state)
@@ -308,12 +315,15 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     try {
       const stands = server.state.guard && server.state.combat
       const placed = stands && (move.type === '공격' || move.type === '행동' || move.type === '선언') ? { ...move, front } : move
-      const answer = await act(server, placed)
+      // 만든 스킬을 골랐으면 선언, 행동, 공격에 함께 보낸다. 집중이나 직업 능력과는 함께 못 보낸다.
+      const withMade = madePicked !== '' && (placed.type === '선언' || placed.type === '행동' || (placed.type === '공격' && !placed.ability))
+      const answer = await act(server, withMade ? { ...placed, ...(placed.type !== '공격' && { focus: false }), made: madePicked } : placed)
       // 서버의 기록에 내 말이 있으면 그것으로 바꾸고, 없는데 받아 줬으면 먼저 보인 그대로 남긴다.
       setPreview(null)
       if (sent && answer.accepted && !answer.entries.some((one) => one.speaker === sent.speaker && (one.kind === '대사' || one.kind === '선언'))) addEntries(sent)
       if (answer.accepted) {
         onAccepted?.()
+        if (withMade) setMadeKind('')
         setFocus(false)
         setGiftOn(false)
       } else onRefused?.()
@@ -395,7 +405,9 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         : { type: '선언', freeText: value, skill, focus: focus && canFocus, ...(gift && { gift }) }
       // 보내자마자 내 말을 먼저 띄우고 입력칸을 비운다. 못 보냈으면 글을 돌려 놓는다(그 사이 새로 쓴 글이 있으면 그대로 둔다).
       const speaker = nowMember?.name ?? character.name
-      const shown: Omit<Entry, 'id'> = mode === '대사'
+      // 글 전체가 ( )나 *로 싸였으면 서버가 행동으로 들으므로 처음부터 행동 모양으로 띄운다.
+      const wrapped = /^\s*(\([^]*\)|\*[^]*\*)\s*$/.test(value)
+      const shown: Omit<Entry, 'id'> = mode === '대사' && !wrapped
         ? { kind: '대사', speaker, text: value }
         : { kind: '선언', speaker, text: skill ? `${value} (${skill})` : value }
       setText('')
@@ -513,6 +525,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
           {state && <Bag state={state} disabled={cannotAct} onMove={(move) => void send(move)} />}
         </div>
         {hunt && <HuntBar hunt={hunt} />}
+        {state?.ledger && <LedgerBar ledger={state.ledger} />}
         {showSettings && (
           <div className="dice-settings">
             <button
@@ -685,6 +698,9 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
           />
         )}
         {shop && shopOpen && <Shop shop={shop} gold={state?.gold ?? 0} items={state?.items ?? []} onBuy={buy} onClose={() => setShopOpen(false)} />}
+        {madeList.length > 0 && !cannotAct && !resting && (
+          <MadeBar made={madeList} picked={madePicked} disabled={cannotAct} onPick={setMadeKind} />
+        )}
         {tracks.length > 0 && !cannotAct && (
           <TrackPicker tracks={tracks} disabled={cannotAct} onPick={(id) => void send(followTrack(id))} />
         )}
@@ -709,7 +725,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         )}
         {/* 글이 나오거나 추천을 펼친 동안에는 접어서 읽을 자리를 넓힌다. */}
         {state?.combat && !resting && !over && !state.pending && !showing && !showActions && (
-          <CombatPanel state={state} disabled={cannotAct} front={front} onFront={setPickedFront} onMove={(move) => void send(move)} />
+          <CombatPanel state={state} disabled={cannotAct} madeOn={madePicked !== ''} front={front} onFront={setPickedFront} onMove={(move) => void send(move)} />
         )}
         {state?.pending && !over && (
           <PendingPanel pending={state.pending} disabled={busy} onAnswer={(yes) => void send({ type: '확인', yes })} />

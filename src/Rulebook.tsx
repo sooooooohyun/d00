@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Icon from './Icon.tsx'
-import { topics, type Block } from './rulebook.ts'
+import { topics as basicTopics, type Block, type Topic } from './rulebook.ts'
 import ScreenHead from './ScreenHead.tsx'
 import './rulebook.css'
 
@@ -11,9 +11,35 @@ type Props = {
   /** 다음 주제로 넘긴다. 뒤로 가면 주제를 고르는 화면이 나온다. */
   onNext: (title: string) => void
   onBack: () => void
+  /** 열린 사람에게만 맨 아래에 붙는 주제. 열린 뒤 처음 보는 동안은 ‘새로’가 붙는다. */
+  extra?: Topic[]
 }
 
-export default function Rulebook({ topic, onTopic, onNext, onBack }: Props) {
+const SEEN = 'rulebook-seen'
+
+function seenTopics(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+
+export default function Rulebook({ topic, onTopic, onNext, onBack, extra = [] }: Props) {
+  const topics = [...basicTopics, ...extra]
+  const [seen, setSeen] = useState(seenTopics)
+  const isNew = (title: string) => extra.some((one) => one.title === title) && !seen.includes(title)
+  // 열어 본 주제는 ‘새로’를 뗀다.
+  function markSeen(title: string) {
+    if (!isNew(title)) return
+    const next = [...seen, title]
+    setSeen(next)
+    try {
+      localStorage.setItem(SEEN, JSON.stringify(next))
+    } catch {
+      // 저장하지 못하면 다음에도 ‘새로’가 보일 뿐이다.
+    }
+  }
   const order = topics.findIndex(({ title }) => title === topic)
   const opened = topics[order]
   const next = topics[order + 1]
@@ -25,9 +51,9 @@ export default function Rulebook({ topic, onTopic, onNext, onBack }: Props) {
         <p>궁금한 주제를 골라 읽어 보세요.</p>
         <nav className="topics" aria-label="주제">
           {topics.map(({ title, icon, about }) => (
-            <button key={title} type="button" onClick={() => onTopic(title)}>
+            <button key={title} type="button" onClick={() => { markSeen(title); onTopic(title) }}>
               <Icon name={icon} />
-              <strong>{title}</strong>
+              <strong>{title}{isNew(title) && <span className="tag good">새로</span>}</strong>
               <small>{about}</small>
             </button>
           ))}
@@ -47,7 +73,7 @@ export default function Rulebook({ topic, onTopic, onNext, onBack }: Props) {
         </section>
       ))}
       {next && (
-        <button type="button" className="next-topic" onClick={() => onNext(next.title)}>
+        <button type="button" className="next-topic" onClick={() => { markSeen(next.title); onNext(next.title) }}>
           <span><small>다음 주제</small> <strong>{next.title}</strong></span>
           <Icon name="next" />
         </button>

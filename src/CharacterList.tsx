@@ -49,6 +49,11 @@ export default function CharacterList({ roster, onBack, onPick, onGrow, onShop, 
                 .slice(0, 4)
                 .map(([skill, value]) => <li key={skill}>{skill} <strong>{value}</strong></li>)}
             </ul>
+            {(character.made?.length ?? 0) > 0 && (
+              <ul className="chips made-skills" aria-label="만든 스킬">
+                {character.made?.map(({ name }, i) => <li key={`${name}${i}`}>{name}</li>)}
+              </ul>
+            )}
             {character.play ? (
               <>
                 <CurrentPlay

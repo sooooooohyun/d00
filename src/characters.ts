@@ -1,4 +1,5 @@
 // 임시: 로그인을 붙이기 전까지 캐릭터를 이 브라우저에만 저장한다.
+import type { Made } from './made.ts'
 import type { Bond } from './bonds.ts'
 import type { Renown } from './fame.ts'
 import { openForge, refund, type ForgeBook } from './forge.ts'
@@ -42,6 +43,10 @@ export type Character = Build & {
   renown?: Renown
   /** 무기 분류마다 강화 단계와 이번에 두드려 볼 수 있는지 */
   forge?: ForgeBook
+  /** 스킬 만들기가 열렸는지. 없으면 아직이고, 그때는 화면 어디에도 알리지 않는다. */
+  skillMaking?: boolean
+  /** 합쳐서 만든 것. 세 개까지이고 다시 배분하면 비운다. */
+  made?: Made[]
   /** 옮기면서 빠진 무기 때문에 돌려받은 재력. 있으면 다시 돌려주지 않는다. */
   refunded?: number
   /** 시나리오별로 본 엔딩 */

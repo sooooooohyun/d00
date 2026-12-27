@@ -133,15 +133,15 @@ export function LullBar({ lull, onHelp }: { lull: NonNullable<NonNullable<PlaySt
   )
 }
 
-type CombatProps = PanelProps & { front: boolean; onFront: (front: boolean) => void }
+type CombatProps = PanelProps & { madeOn?: boolean; front: boolean; onFront: (front: boolean) => void }
 
 /** 적과 공격 버튼. 한 번 누르면 라운드가 끝까지 처리된다. */
-export function CombatPanel({ state, disabled, front, onFront, onMove }: CombatProps) {
+export function CombatPanel({ state, disabled, madeOn = false, front, onFront, onMove }: CombatProps) {
   const [pickedEnemy, setPickedEnemy] = useState('')
   const [pickedSkill, setPickedSkill] = useState('')
   if (!state.combat) return null
 
-  const { round, enemies, attacks, ability, twice = 0 } = state.combat
+  const { round, unit = '마리', enemies, attacks, ability, twice = 0 } = state.combat
   const guarded = state.guard?.name
   // 고른 적이 쓰러졌거나 아직 안 골랐으면 체력이 가장 적은 적을 노린다.
   const target = enemies.find(({ id }) => id === pickedEnemy)
@@ -156,7 +156,7 @@ export function CombatPanel({ state, disabled, front, onFront, onMove }: CombatP
 
   return (
     <section className="combat-panel" aria-label="전투">
-      <small>전투 {round}라운드{enemies.length > 1 && ` · 적 ${enemies.length}마리, 때릴 적을 고르세요`}</small>
+      <small>전투 {round}라운드{enemies.length > 1 && ` · 적 ${enemies.length}${unit}, 때릴 적을 고르세요`}</small>
       <div className="enemies">
         {enemies.map((enemy) => (
           <button
@@ -187,7 +187,7 @@ export function CombatPanel({ state, disabled, front, onFront, onMove }: CombatP
           ))}
         </select>
         <button type="button" className="primary" disabled={disabled} onClick={() => hit(false)}>공격</button>
-        <button type="button" disabled={disabled || !ability.ready} onClick={() => hit(true)}>
+        <button type="button" disabled={disabled || !ability.ready || madeOn} onClick={() => hit(true)}>
           {ability.name}
           <small>기력 1</small>
         </button>

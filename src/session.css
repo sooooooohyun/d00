@@ -1903,3 +1903,92 @@
   color: var(--color-good);
   font-weight: 700;
 }
+
+/* 장부의 뒷장: 찾은 조각, 마차, 동료, 눈에 띔 주사위 */
+.ledger {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger li {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.85rem;
+}
+
+.ledger small {
+  color: var(--color-text-muted);
+}
+
+.ledger strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger li[data-done='true'] strong {
+  color: var(--color-good);
+}
+
+.ledger li[data-warn='true'] strong {
+  color: var(--color-bad);
+}
+
+/* 만든 스킬 고르기 */
+.made-bar {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  padding: 8px 12px 0 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.made-bar + .combat-panel,
+.made-bar + .action-panel {
+  border-top: 0;
+}
+
+.made-bar .made-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.made-bar button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+.made-bar small {
+  color: var(--color-text-muted);
+}
+
+/* 아주 작은 화면에서는 글 읽을 자리를 위해 스킬 설명을 접는다(고른 것의 설명은 남긴다). */
+@media (max-height: 640px) {
+  .made-bar small:not([data-on='true']) {
+    display: none;
+  }
+
+  .made-bar button {
+    min-height: 36px;
+  }
+}
+
+@media (max-height: 640px) {
+  .made-bar small[data-on='true'] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
