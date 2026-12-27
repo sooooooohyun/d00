@@ -6,6 +6,7 @@ import { fresh, type Character, type EndingKind } from './characters.ts'
 import type { FameGain } from './fame.ts'
 import type { Hunt } from './hunt.ts'
 import type { MadeView } from './made.ts'
+import { openedBefore } from './quests.ts'
 import { elements, jobs, noPoints, races, recommendSkills, recommendStats, SHOP_OPEN, type Points, type SkillName, type Stats } from './rules.ts'
 import type { Entry } from './sampleSession.ts'
 
@@ -21,7 +22,7 @@ export type Scenario = {
   badEndings?: number
   /** 파티 시나리오면 캐릭터의 수. getPartyScenarios에서만 온다. */
   players?: { min: number; max: number }
-  /** 다른 시나리오의 엔딩을 보거나 인지도 레벨이 되어야 열리면 그 조건. 잠겼는지는 lockOf로 본다. */
+  /** 다른 시나리오의 엔딩을 보거나 인지도 레벨이 되어야 열리면 그 조건. 둘 다 있으면 둘 다 채워야 한다. 잠겼는지는 lockOf로 본다. */
   needs?: { scenarioId?: string; ending?: string; renown?: number; text: string } | null
 }
 
@@ -29,8 +30,9 @@ export type Scenario = {
 export function lockOf(scenario: Scenario, character: Character | null | undefined): string | null {
   const { needs } = scenario
   if (!needs) return null
-  if (needs.renown) return (character?.renown?.level ?? 1) >= needs.renown ? null : needs.text
-  if (character?.endings[needs.scenarioId ?? '']?.some(({ id, kind }) => (needs.ending ? id === needs.ending : kind !== '배드'))) return null
+  if (needs.renown && (character?.renown?.level ?? 1) < needs.renown) return needs.text
+  if (!needs.scenarioId) return null
+  if (character?.endings[needs.scenarioId]?.some(({ id, kind }) => (needs.ending ? id === needs.ending : kind !== '배드'))) return null
   return needs.text
 }
 
@@ -222,7 +224,7 @@ const seenBy = (character: Character) =>
 
 /** 이 캐릭터가 열어 둔 시나리오만 온다. 임시: 캐릭터를 넘기지 않으면 모두 온다. */
 export function getScenarios(character?: Character) {
-  return callApi<Scenario[]>('getScenarios', character && { seen: seenBy(character), renown: character.renown })
+  return callApi<Scenario[]>('getScenarios', character && { seen: seenBy(character), renown: character.renown, opened: openedBefore(character.id) })
 }
 
 /** 임시: 로그인을 붙이면 characterId만 보낸다. 합계는 보내지 않고 서버가 다시 계산한다. */
@@ -231,6 +233,7 @@ export function sentOf(scenarioId: string, character: Character) {
   return {
     name, race, job, elements, addedStats, addedSkills, bonus, raised, hpUps, mindUps, fist, exp, wealth, rewards, reputation, tried, names, bondBox, renown, forge, skillMaking, made,
     seen: seenBy(character),
+    opened: openedBefore(character.id),
     // 임시: 무기를 살 수 있게 되기 전에는 산 무기를 검사하지 않는다.
     weapons: SHOP_OPEN ? weapons : undefined,
     endings: (character.endings[scenarioId] ?? []).map(({ id }) => id),

@@ -41,6 +41,12 @@ export function newQuests(character: Character | undefined, opened: Scenario[]):
   return { fresh, arriving: fresh.filter((id) => !arrived.includes(id)) }
 }
 
+/** 이 캐릭터의 목록에 나온 적이 있는 시나리오. 조건이 나중에 늘어도 서버가 다시 잠그지 않는 데 쓴다. */
+export function openedBefore(characterId: string): string[] {
+  const { arrived, started } = loadAll()[characterId] ?? { arrived: [], started: [] }
+  return [...new Set([...arrived, ...started])]
+}
+
 export function markArrived(characterId: string, ids: string[]) {
   add(characterId, 'arrived', ids)
 }
