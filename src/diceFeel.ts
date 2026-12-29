@@ -12,7 +12,7 @@ export type DiceSettings = {
 const KEY = 'dice-settings'
 
 export function loadDiceSettings(): DiceSettings {
-  const basic = { motion: true, sound: false, auto: false }
+  const basic = { motion: true, sound: true, auto: false }
   try {
     return { ...basic, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<DiceSettings> }
   } catch {
@@ -92,14 +92,35 @@ function beep(frequency: number, seconds: number, volume: number, type: Oscillat
   tone.stop(start + seconds)
 }
 
-/** 구르는 동안 달그락거리는 소리 */
-export function playRattle() {
-  beep(500 + Math.random() * 700, 0.04, 0.06, 'triangle')
+/** 짧은 잡음 한 번. 나무나 뼈가 부딪치는 ‘톡’ 소리에 쓴다. */
+function click(seconds: number, volume: number, pitch: number, delay = 0) {
+  if (audio?.state !== 'running') return
+  const length = Math.max(1, Math.floor(audio.sampleRate * seconds))
+  const buffer = audio.createBuffer(1, length, audio.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2
+  const start = audio.currentTime + delay
+  const source = audio.createBufferSource()
+  const filter = audio.createBiquadFilter()
+  const gain = audio.createGain()
+  source.buffer = buffer
+  filter.type = 'bandpass'
+  filter.frequency.value = pitch
+  filter.Q.value = 1.2
+  gain.gain.value = volume
+  source.connect(filter).connect(gain).connect(audio.destination)
+  source.start(start)
 }
 
-/** 주사위 하나가 멈추는 소리 */
+/** 구르는 동안 달그락거리는 소리 */
+export function playRattle() {
+  click(0.035, 0.5 + Math.random() * 0.4, 1200 + Math.random() * 2200)
+}
+
+/** 주사위 하나가 멈추는 소리. 탁 */
 export function playStop() {
-  beep(220, 0.12, 0.25, 'triangle')
+  click(0.06, 1, 700)
+  beep(150, 0.1, 0.3, 'sine')
 }
 
 export function playResult(result: Dice['result']) {
@@ -110,4 +131,15 @@ export function playResult(result: Dice['result']) {
 /** 진동이 없는 기기(아이폰 등)에서는 아무 일도 하지 않는다. */
 export function vibrate(result?: Dice['result']) {
   navigator.vibrate?.(result === '대성공' ? [40, 40, 40, 40, 120] : result === '대실패' ? 300 : 25)
+}
+
+/** 처음 화면을 만지는 순간 소리를 켠다. 켜진 뒤에는 듣는 것을 그만둔다. */
+export function unlockSoundOnTouch() {
+  const events = ['pointerdown', 'keydown', 'touchend'] as const
+  const wake = () => {
+    wakeSound()
+    if (audio?.state === 'running') events.forEach((name) => removeEventListener(name, wake))
+  }
+  events.forEach((name) => addEventListener(name, wake, { passive: true }))
+  return () => events.forEach((name) => removeEventListener(name, wake))
 }

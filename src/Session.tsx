@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'r
 import { flushSync } from 'react-dom'
 import { ApiError } from './api.ts'
 import type { Character, Play } from './characters.ts'
-import { diceOf, loadDiceSettings, prefersStill, saveDiceSettings, wakeSound, type Dice, type DiceSettings } from './diceFeel.ts'
+import { diceOf, loadDiceSettings, prefersStill, saveDiceSettings, unlockSoundOnTouch, wakeSound, type Dice, type DiceSettings } from './diceFeel.ts'
 import DiceRoll from './DiceRoll.tsx'
 import FlipCard from './FlipCard.tsx'
 import Face from './Face.tsx'
@@ -213,6 +213,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     setEntries((old) => [...old, ...added.map((entry, i) => ({ ...entry, id: old.length + i + 1 }))])
   }
 
+  useEffect(unlockSoundOnTouch, [])
+
   function changeDiceSettings(next: DiceSettings) {
     if (next.sound) wakeSound()
     latestSettings.current = next
@@ -400,7 +402,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
 
   async function send(move: Move, onAccepted?: () => void, sent?: Omit<Entry, 'id'>, onRefused?: () => void) {
     if (!server || waiting) return
-    if (diceSettings.sound) wakeSound()
+    wakeSound()
     setWaiting(true)
     if (sent) setPreview(sent)
     try {
@@ -454,7 +456,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   }
 
   function declareLocally(what: string, withSkill: SkillName) {
-    if (diceSettings.sound) wakeSound()
+    wakeSound()
     const speaker = character.name
     const declared = `${what} (${withSkill})`
     const value = totals.skills[withSkill]
@@ -743,7 +745,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
             <RollAsk
               rolling={rolling}
               onRoll={() => {
-                if (diceSettings.sound) wakeSound()
+                wakeSound()
                 startRoll.current()
               }}
               onAuto={() => changeDiceSettings({ ...diceSettings, auto: true })}
