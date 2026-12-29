@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { birthProblem, checkAge } from './account.ts'
-import { adultHint, getGemini, rememberBirth, type GeminiState } from './gemini.ts'
+import LegalLinks from './LegalLinks.tsx'
+import ConsentPair from './ConsentPair.tsx'
+import { adultHint, getGemini, rememberSignup, type GeminiState } from './gemini.ts'
 import ScreenHead from './ScreenHead.tsx'
 import './screens.css'
 
@@ -14,10 +16,12 @@ export default function Birth({ onBack, onDone }: Props) {
   const [problem, setProblem] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [gemini, setGemini] = useState<GeminiState | null>(null)
-  const [agreed, setAgreed] = useState(false)
+  const [geminiOn, setGeminiOn] = useState(false)
+  const [reportOn, setReportOn] = useState(false)
+  const [terms, setTerms] = useState(false)
 
   useEffect(() => {
-    getGemini().then((state) => setGemini(state.live ? state : null)).catch(() => setGemini(null))
+    getGemini().then(setGemini).catch(() => setGemini(null))
   }, [])
 
   async function submit(e: FormEvent) {
@@ -30,8 +34,9 @@ export default function Birth({ onBack, onDone }: Props) {
     setChecking(true)
     try {
       await checkAge(found.birth)
-      // 동의에 체크한 만 18세 이상만 닉네임을 정한 뒤 제미나이를 켠다. 생년월일은 메모리에만 잠깐 있다. 나이는 서버가 다시 따진다.
-      rememberBirth(gemini && agreed && adultHint(found.birth, gemini.minAge) ? found.birth : null)
+      // 체크한 것만 닉네임을 정한 뒤 켠다. 만 18세인지는 서버가 방금 한 나이 확인의 결과로 다시 따진다. 생년월일은 어디에도 남지 않는다.
+      const geminiAllowed = Boolean(gemini?.live && !gemini.quiet && adultHint(found.birth, gemini.minAge))
+      rememberSignup({ report: reportOn, gemini: geminiAllowed && geminiOn && reportOn })
       // 확인했으니 입력한 값은 바로 지운다.
       setYear('')
       setMonth('')
@@ -66,19 +71,24 @@ export default function Birth({ onBack, onDone }: Props) {
             <input inputMode="numeric" autoComplete="bday-day" placeholder="1" value={day} aria-invalid={problem !== null} onChange={(e) => { setDay(digits(e.target.value, 2)); setProblem(null) }} />
           </label>
         </fieldset>
-        {gemini && adultHint(birthText, gemini.minAge) && (
-          <div className="box">
-            <strong>제미나이 (선택)</strong>
-            {gemini.notice.map((line) => <p key={line}>{line}</p>)}
-            <label>
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> 위 안내를 읽었고 제미나이를 켜는 것에 동의해요
-            </label>
-            <p>체크하지 않아도 가입하고 게임을 끝까지 할 수 있어요.</p>
-          </div>
-        )}
+        <ConsentPair
+          showGemini={Boolean(gemini?.live && !gemini.quiet && adultHint(birthText, gemini.minAge))}
+          notice={gemini?.notice ?? []}
+          gemini={geminiOn}
+          report={reportOn}
+          disabled={checking}
+          onGemini={setGeminiOn}
+          onReport={setReportOn}
+        />
+        <div className="box">
+          <label>
+            <input type="checkbox" checked={terms} disabled={checking} onChange={(e) => setTerms(e.target.checked)} /> 개인정보처리방침과 이용약관에 동의해요 (필수)
+          </label>
+          <LegalLinks />
+        </div>
         <p role="status">{problem ?? '나이만 확인하고, 생년월일은 저장하지 않아요.'}</p>
         <p className="birth-warning">생년월일은 사실대로 적어 주세요. 거짓으로 적어서 생긴 문제의 책임은 본인에게 있어요.</p>
-        <button type="submit" className="primary" disabled={!year || !month || !day || checking}>{checking ? '확인하는 중…' : '확인'}</button>
+        <button type="submit" className="primary" disabled={!year || !month || !day || !terms || checking}>{checking ? '확인하는 중…' : '확인'}</button>
       </form>
     </main>
   )

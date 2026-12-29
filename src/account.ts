@@ -19,6 +19,9 @@ const SESSION_KEY = 'session'
 /** 서버가 나이를 확인하고 준 표. 닉네임을 정할 때 함께 보낸다. */
 let agePass = ''
 
+/** 가입할 때 나이 확인을 마친 표. 서버가 그 결과(만 18세 이상인지)를 다시 보게 넘길 때만 쓴다. */
+export const signupAgePass = () => agePass
+
 export const MIN_NICKNAME = 2
 export const MAX_NICKNAME = 10
 
@@ -179,6 +182,21 @@ export async function withdrawAccount() {
   clearTimeout(timer)
   forgetAccount()
   wipeLocalCharacters()
+}
+
+/** 로그인한 사람이 닉네임을 바꾼다. 숫자는 서버가 정해 돌려준다. 계정과 이 브라우저의 기록을 함께 고친다. */
+export async function changeNickname(nickname: string): Promise<Account> {
+  const session = loadSession()
+  if (!session) throw new ApiError('BAD_SESSION', '로그인이 풀렸어요. 다시 로그인해 주세요.')
+  try {
+    const changed = await callApi<{ nickname: string; tag: string }>('changeNickname', { session, nickname })
+    const account = { ...(loadAccount() ?? {}), ...changed, ageOk: true }
+    keepAccount(account)
+    return account
+  } catch (error) {
+    lostSession(error)
+    throw error
+  }
 }
 
 export async function saveNickname(nickname: string): Promise<Account> {

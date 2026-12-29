@@ -30,7 +30,8 @@ export default function ScenarioSelect({ mode, character, onBack, onPick, open, 
   const party = mode === 'party'
   const server = useScenarios(character, mode === 'practice', party)
   // 아직 열리지 않은 시나리오는 있다는 것도 알리지 않는다. 서버가 거르지만 예전 서버는 모두 보낸다.
-  const scenarios = server.scenarios?.filter((one) => lockOf(one, character) === null)
+  // 혼자서 여러 캐릭터로 해 보는 연습은 잠금을 따지지 않는다.
+  const scenarios = server.scenarios?.filter((one) => mode === 'practice' || lockOf(one, character) === null)
 
   // 책을 방금 눌러서 펼쳤을 때만 쭈르륵 나온다. 다른 화면에서 돌아왔을 때는 펼쳐진 채로 있다.
   const [pouring, setPouring] = useState(false)

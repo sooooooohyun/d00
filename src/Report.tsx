@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { NOTE_MAX } from './report.ts'
+import ReportTerms from './ReportTerms.tsx'
+import { NOTE_MAX, reportAgreed } from './report.ts'
 import type { Entry } from './sampleSession.ts'
 
 type Props = {
@@ -16,11 +17,14 @@ export default function Report({ entry, onSend, onClose }: Props) {
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
   const [sent, setSent] = useState(false)
+  // 이미 동의한 계정이면 체크 없이 보낼 수 있다(바로 보내기가 실패했을 때 이 창이 열린다).
+  const [agreed, setAgreed] = useState(reportAgreed)
+  const first = !reportAgreed()
 
   useEffect(() => { dialog.current?.showModal() }, [])
 
   async function send() {
-    if (sending) return
+    if (sending || !agreed) return
     setSending(true)
     setProblem('')
     const failed = await onSend(note)
@@ -63,10 +67,18 @@ export default function Report({ entry, onSend, onClose }: Props) {
               />
             </label>
             <small>이 말과 앞뒤 대화가 함께 가요.</small>
+            {first && (
+              <>
+                <ReportTerms />
+                <label>
+                  <input type="checkbox" checked={agreed} disabled={sending} onChange={(event) => setAgreed(event.target.checked)} /> 위 내용에 동의해요. 다음부터는 누르면 바로 보내요.
+                </label>
+              </>
+            )}
             {problem && <p className="report-problem" role="alert">{problem}</p>}
             <footer>
               <button type="button" disabled={sending} onClick={onClose}>취소</button>
-              <button type="button" className="primary" disabled={sending} onClick={() => void send()}>
+              <button type="button" className="primary" disabled={sending || !agreed} onClick={() => void send()}>
                 {sending ? '보내는 중…' : problem ? '다시 보내기' : '보내기'}
               </button>
             </footer>

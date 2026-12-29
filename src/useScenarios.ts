@@ -12,7 +12,7 @@ export function useScenarios(character: Character | undefined, practice = false,
 
   useEffect(() => {
     let current = true
-    const list = practice ? getPartyScenarios() : room ? getRoomScenarios() : getScenarios(character)
+    const list = practice ? getPartyScenarios() : room ? getRoomScenarios(character) : getScenarios(character)
     list.then(
       (found) => { if (current) setScenarios(found) },
       (reason: unknown) => {

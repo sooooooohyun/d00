@@ -61,7 +61,11 @@ export type RoomSame = { same: true; ver: number; members: RoomMember[] }
 
 const auth = () => ({ session: loadSession() ?? undefined })
 
-export const getRoomScenarios = () => callApi<Scenario[]>('getRoomScenarios', auth())
+/** 방을 만들 캐릭터에게 열린 시나리오. 혼자 하던 시나리오도 들어 있다. */
+export function getRoomScenarios(character?: Character) {
+  const sent = character && sentOf('', character)
+  return callApi<Scenario[]>('getRoomScenarios', { ...auth(), seen: sent?.seen, renown: sent?.renown, opened: sent?.opened })
+}
 
 export function createRoom(scenarioId: string, character: Character, weapon: string) {
   return callApi<RoomView>('createRoom', { ...auth(), scenarioId, weapon, character: { ...sentOf(scenarioId, character), id: character.id } })

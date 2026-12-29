@@ -2006,3 +2006,25 @@
 .bonus-note.penalty .bonus-chip {
   background: var(--color-bad);
 }
+
+/* 이상해요를 바로 보냈다는 알림. 잠깐 떴다가 사라진다. */
+.report-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 5.5rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 0.9rem;
+  z-index: 30;
+}
+
+.report-terms {
+  margin: 0.4rem 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Account } from './account.ts'
 import { showGoogleButton } from './google.ts'
 import { currentTheme, onThemeChange } from './theme.ts'
+import LegalLinks from './LegalLinks.tsx'
 import ThemeButton from './ThemeButton.tsx'
 import './screens.css'
 
@@ -47,6 +48,7 @@ export default function Start({ account, busy, problem, onToken, onEnter, onSwit
             <p role="status">{busy ? '로그인하는 중…' : broken ?? problem ?? '구글 계정으로 로그인하면 처음이어도 바로 시작해요. 구글에서 받는 것은 이메일과 이름뿐이에요.'}</p>
           </>
         )}
+        <LegalLinks />
       </div>
     </main>
   )

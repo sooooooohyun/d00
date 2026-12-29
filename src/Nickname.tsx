@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { MAX_NICKNAME, nicknameProblem, saveNickname, tidyNickname, type Account } from './account.ts'
-import { applyPendingGemini } from './gemini.ts'
+import { applyPendingSignup } from './gemini.ts'
 import ScreenHead from './ScreenHead.tsx'
 import './screens.css'
 
@@ -22,7 +22,7 @@ export default function Nickname({ onBack, onDone }: Props) {
     try {
       const account = await saveNickname(nickname)
       // 나이 확인에서 제미나이 동의에 체크했으면 계정이 생긴 지금 켠다. 못 켜도 가입은 그대로다.
-      await applyPendingGemini()
+      await applyPendingSignup()
       onDone(account)
     } catch (error) {
       setProblem((error as Error).message)

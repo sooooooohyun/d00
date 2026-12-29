@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Account } from './account.ts'
+import LegalLinks from './LegalLinks.tsx'
 import GeminiSwitch from './GeminiSwitch.tsx'
+import NicknameChange from './NicknameChange.tsx'
 import ScreenHead from './ScreenHead.tsx'
 import './screens.css'
 
@@ -9,10 +11,11 @@ type Props = {
   onBack: () => void
   onLogout: () => Promise<void>
   onWithdraw: () => Promise<void>
+  onRenamed: (account: Account) => void
 }
 
 /** 로그아웃과 탈퇴. 탈퇴는 한 번 더 물어보고, 요청을 받아 두지 않고 바로 지운다. */
-export default function AccountScreen({ account, onBack, onLogout, onWithdraw }: Props) {
+export default function AccountScreen({ account, onBack, onLogout, onWithdraw, onRenamed }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -32,6 +35,7 @@ export default function AccountScreen({ account, onBack, onLogout, onWithdraw }:
     <main className="app">
       <ScreenHead title="내 계정" onBack={onBack} note={account ? `${account.nickname}#${account.tag}` : undefined} />
       <div className="stack">
+        {account && <NicknameChange account={account} onChanged={onRenamed} />}
         {account && <GeminiSwitch />}
         <button type="button" disabled={busy} onClick={() => void run(onLogout)}>로그아웃</button>
         {!asking ? (
@@ -46,6 +50,7 @@ export default function AccountScreen({ account, onBack, onLogout, onWithdraw }:
           </div>
         )}
         <p role="status">{problem}</p>
+        <LegalLinks />
       </div>
     </main>
   )

@@ -384,6 +384,7 @@ export default function App() {
       return (
         <AccountScreen
           account={account}
+          onRenamed={setAccount}
           onBack={back}
           onLogout={async () => { await logout(); setAccount(null); setRoster(loadRoster()); replace({ name: 'start' }) }}
           onWithdraw={async () => { await withdrawAccount(); setAccount(null); setRoster(loadRoster()); replace({ name: 'start' }) }}
