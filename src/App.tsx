@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { loadAccount, markAge } from './account.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import AccountScreen from './AccountScreen.tsx'
+import { backUpBeforeLogin, loadSignedIn, loginGoogle, logout, markAge, sendRoster, withdrawAccount, type Account } from './account.ts'
 import CharacterCreate, { CREATE_STEPS } from './CharacterCreate.tsx'
 import CharacterGrow from './CharacterGrow.tsx'
 import CharacterList from './CharacterList.tsx'
@@ -35,6 +36,7 @@ type Screen =
   | { name: 'start' }
   /** 처음 들어올 때 한 번 */
   | { name: 'nickname' }
+  | { name: 'account' }
   /** first: 첫 로그인이라 만들고 나면 놀이 방식 화면으로 간다. */
   | { name: 'create'; first: boolean; step: number }
   | { name: 'characters' }
@@ -65,13 +67,25 @@ function currentScreen(): Screen {
 export default function App() {
   const [screen, setScreen] = useState(currentScreen)
   const [roster, setRoster] = useState(loadRoster)
-  const [account, setAccount] = useState(loadAccount)
+  const [account, setAccount] = useState<Account | null>(loadSignedIn)
+  const [logging, setLogging] = useState(false)
+  const [loginProblem, setLoginProblem] = useState<string | null>(null)
+  // 구글 버튼은 한 번만 그려야 해서 부르는 함수를 바꾸지 않고, 최신 캐릭터는 여기서 읽는다.
+  const rosterNow = useRef(roster)
+  rosterNow.current = roster
   // 이 화면을 열어 둔 동안만 기억한다. 새로 고치면 다시 확인한다.
   const [ageChecked, setAgeChecked] = useState(false)
   const character = roster.characters.find((c) => c.id === roster.selectedId)
   // 스킬 만들기가 열린 캐릭터에게만 룰북 맨 아래에 절이 붙는다.
   const madeBook = useMadeBook(character)
   const extraTopics = madeBook ? parseTopics(madeBook.chapter) : undefined
+
+  // 로그인이 풀리면 시작 화면에서 다시 로그인하게 한다. 캐릭터는 이 브라우저에 남아 있다.
+  useEffect(() => {
+    const lost = () => { setAccount(null); setRoster(loadRoster()) }
+    window.addEventListener('session-lost', lost)
+    return () => window.removeEventListener('session-lost', lost)
+  }, [])
 
   useEffect(() => {
     const onPopState = () => setScreen(currentScreen())
@@ -119,6 +133,32 @@ export default function App() {
   }
 
   const back = () => history.back()
+
+  /** 구글 로그인 표를 서버에 보여 주고, 있는 계정이면 계정의 캐릭터와 합쳐서 들어간다. */
+  const login = useCallback(async (idToken: string) => {
+    setLogging(true)
+    setLoginProblem(null)
+    try {
+      backUpBeforeLogin()
+      const local = loadRoster()
+      const result = await loginGoogle(idToken, local)
+      if (result.newcomer) {
+        setAccount(null)
+        setAgeChecked(false)
+        go({ name: 'nickname' })
+        return
+      }
+      const characters = result.characters ?? local.characters
+      const next = { characters, selectedId: characters.some(({ id }) => id === local.selectedId) ? local.selectedId : (characters[0]?.id ?? null) }
+      setAccount(result.account)
+      updateRoster(next)
+      go(characters.length ? { name: 'mode' } : { name: 'create', first: true, step: 0 })
+    } catch (error) {
+      setLoginProblem((error as Error).message)
+    } finally {
+      setLogging(false)
+    }
+  }, [])
 
   function updateRoster(next: Roster) {
     setRoster(next)
@@ -240,6 +280,7 @@ export default function App() {
 
   const modeSelect = (
     <ModeSelect
+      onAccount={() => go({ name: 'account' })}
       account={account}
       character={character}
       onBack={back}
@@ -258,15 +299,36 @@ export default function App() {
     case 'start':
       // 임시: 구글 로그인을 붙이면 로그인에 성공했을 때만 넘어간다.
       return (
-        <Start onEnter={() => go(account?.ageOk ? firstScreen : { name: 'nickname' })} />
+        <Start
+          account={account}
+          busy={logging}
+          problem={loginProblem}
+          onToken={login}
+          onEnter={() => go(firstScreen)}
+          onSwitch={() => { void logout().then(() => { setAccount(null); setRoster(loadRoster()) }).catch((error: Error) => setLoginProblem(error.message)) }}
+        />
       )
     case 'nickname':
       if (!ageChecked) return <Birth onBack={back} onDone={() => {
         setAgeChecked(true)
-        // 전에 만든 계정은 나이만 한 번 확인하고 그대로 들어간다.
+        // 로그인해 둔 계정이 나이 확인만 빠졌으면 확인만 하고 들어간다.
         if (account) { setAccount(markAge(account)); replace(firstScreen) }
       }} />
-      return <Nickname onBack={back} onDone={(added) => { setAccount(added); replace(firstScreen) }} />
+      return <Nickname onBack={back} onDone={(added) => {
+        setAccount(added)
+        // 이 브라우저에 있던 캐릭터를 새 계정에 바로 올린다.
+        void sendRoster(rosterNow.current).catch(() => {})
+        replace(firstScreen)
+      }} />
+    case 'account':
+      return (
+        <AccountScreen
+          account={account}
+          onBack={back}
+          onLogout={async () => { await logout(); setAccount(null); setRoster(loadRoster()); replace({ name: 'start' }) }}
+          onWithdraw={async () => { await withdrawAccount(); setAccount(null); setRoster(loadRoster()); replace({ name: 'start' }) }}
+        />
+      )
     case 'create':
       return (
         <CharacterCreate

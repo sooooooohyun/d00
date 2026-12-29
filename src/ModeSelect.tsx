@@ -16,12 +16,13 @@ type Props = {
   onCharacters: () => void
   onEndings: () => void
   onRulebook: () => void
+  onAccount: () => void
   onPick: (mode: Mode) => void
   onContinue: () => void
   onGiveUp: () => void
 }
 
-export default function ModeSelect({ account, character, onBack, onCharacters, onEndings, onRulebook, onPick, onContinue, onGiveUp }: Props) {
+export default function ModeSelect({ account, character, onBack, onCharacters, onEndings, onRulebook, onAccount, onPick, onContinue, onGiveUp }: Props) {
   const canStart = character !== undefined && character.play === null
 
   return (
@@ -54,6 +55,7 @@ export default function ModeSelect({ account, character, onBack, onCharacters, o
         </button>
         {character && <button type="button" onClick={onEndings}>엔딩 모음</button>}
         <button type="button" onClick={onRulebook}>룰북</button>
+        <button type="button" onClick={onAccount}>내 계정</button>
       </div>
     </main>
   )

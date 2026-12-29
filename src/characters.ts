@@ -1,4 +1,5 @@
-// 임시: 로그인을 붙이기 전까지 캐릭터를 이 브라우저에만 저장한다.
+// 캐릭터는 이 브라우저에 저장하고, 로그인했으면 계정에도 저장한다. (account.ts의 pushRoster)
+import { pushRoster } from './account.ts'
 import type { Made } from './made.ts'
 import type { Bond } from './bonds.ts'
 import type { Renown } from './fame.ts'
@@ -132,4 +133,5 @@ export function saveRoster(roster: Roster) {
   } catch {
     // 저장하지 못해도 이번에 켜 둔 동안은 쓸 수 있다.
   }
+  pushRoster(roster)
 }

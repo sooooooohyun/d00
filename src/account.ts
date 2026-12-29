@@ -1,5 +1,6 @@
-// 닉네임과 뒤의 숫자는 서버가 정한다. 임시: 구글 로그인을 붙이기 전까지 받은 것을 이 브라우저에 적어 둔다.
-import { callApi } from './api.ts'
+// 구글 로그인, 닉네임, 계정에 캐릭터 저장, 탈퇴. 닉네임과 뒤의 숫자는 서버가 정하고, 이 브라우저에는 받은 것을 적어 둔다.
+import { callApi, ApiError } from './api.ts'
+import type { Character, Roster } from './characters.ts'
 
 /** tag는 닉네임이 겹쳐도 구분하려고 서버가 붙이는 숫자 네 자리 */
 export type Account = {
@@ -10,6 +11,8 @@ export type Account = {
 }
 
 const KEY = 'temp-account'
+/** 서버가 준 로그인 표. 30일 동안 쓰고, 풀리면 다시 로그인한다. */
+const SESSION_KEY = 'session'
 
 /** 서버가 나이를 확인하고 준 표. 닉네임을 정할 때 함께 보낸다. */
 let agePass = ''
@@ -25,8 +28,132 @@ export function loadAccount(): Account | null {
   }
 }
 
+export function loadSession(): string | null {
+  try {
+    return localStorage.getItem(SESSION_KEY)
+  } catch {
+    return null
+  }
+}
+
+function keepSession(session: string | null) {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, session)
+    else localStorage.removeItem(SESSION_KEY)
+  } catch {
+    // 저장하지 못하면 다음에 들어올 때 다시 로그인한다.
+  }
+}
+
+/** 이 브라우저의 캐릭터와 그 사본, 만들던 캐릭터, 연습 동료, 퀘스트 기록. 화면 설정(밝기, 주사위)은 남긴다. */
+const CHARACTER_KEYS = ['temp-characters-2', 'temp-characters-2-before-login', 'temp-characters-2-before-forge', 'temp-characters-2-unreadable', 'character-draft', 'practice-party', 'quests']
+
+export function wipeLocalCharacters() {
+  for (const key of CHARACTER_KEYS) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // 지우지 못해도 로그인 표가 없으면 계정으로 올라가지 않는다.
+    }
+  }
+}
+
+export function forgetAccount() {
+  keepSession(null)
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // 지우지 못해도 로그인 표가 없으면 쓸 수 없다.
+  }
+}
+
+/** 로그인한 계정. 로그인 표가 없으면 로그인한 것이 아니다. */
+export function loadSignedIn(): Account | null {
+  return loadSession() ? loadAccount() : null
+}
+
+export type LoginResult = { newcomer: boolean; account: Account | null; characters: Character[] | null }
+
+/** 구글 로그인 표를 서버에 보여 준다. 이 브라우저에 있던 캐릭터를 함께 보내서 계정으로 옮긴다. */
+export async function loginGoogle(idToken: string, local: Roster): Promise<LoginResult> {
+  const answer = await callApi<{ session: string; user: Account | null; roster: Character[] | null }>('loginGoogle', { idToken, roster: local.characters })
+  keepSession(answer.session)
+  if (!answer.user) {
+    // 처음이면 닉네임을 정할 때까지 계정이 없다. 임시 계정이 남아 있으면 지운다.
+    try { localStorage.removeItem(KEY) } catch { /* 위와 같다 */ }
+    return { newcomer: true, account: null, characters: null }
+  }
+  keepAccount(answer.user)
+  return { newcomer: false, account: answer.user, characters: answer.roster }
+}
+
+/** 로그인할 때 이 브라우저의 캐릭터를 한 번 따로 남겨 둔다. 이미 있으면 덮어쓰지 않는다. */
+export function backUpBeforeLogin() {
+  try {
+    const saved = localStorage.getItem('temp-characters-2')
+    if (saved && !localStorage.getItem('temp-characters-2-before-login')) localStorage.setItem('temp-characters-2-before-login', saved)
+  } catch {
+    // 남기지 못해도 서버가 옮긴 것은 합쳐서 받는다.
+  }
+}
+
+let latest: Roster | null = null, timer: ReturnType<typeof setTimeout> | undefined, failed = false
+
+/** 캐릭터가 바뀔 때마다 부른다. 로그인했으면 잠시 뒤 계정에 모아서 저장한다. */
+export function pushRoster(roster: Roster) {
+  if (!loadSession()) return
+  latest = roster
+  clearTimeout(timer)
+  timer = setTimeout(() => void sendRoster().catch(() => {}), 1200)
+}
+
+/** 바로 저장한다. 저장하지 못하면 오류를 던진다. */
+export async function sendRoster(roster = latest) {
+  clearTimeout(timer)
+  const session = loadSession()
+  if (!session || !roster) return
+  try {
+    await callApi('saveRoster', { session, roster: roster.characters })
+    if (latest === roster) latest = null
+    failed = false
+  } catch (error) {
+    if (error instanceof ApiError && ['BAD_SESSION', 'NO_ACCOUNT'].includes(error.code)) {
+      // 닉네임까지 정한 계정이 서버에 없으면 다른 기기에서 탈퇴한 것이다. 이 기기의 캐릭터도 지워서 새 계정으로 올라가지 않게 한다.
+      // 로그인 표만 풀렸을 때는 캐릭터가 이 브라우저에 그대로 있다.
+      if (error.code === 'NO_ACCOUNT' && loadAccount()) wipeLocalCharacters()
+      forgetAccount()
+      latest = null
+      window.dispatchEvent(new Event('session-lost'))
+    } else {
+      failed = true
+    }
+    throw error
+  }
+}
+
+/** 저장하지 못한 것이 있는지 */
+export const unsaved = () => failed || latest !== null
+
+/** 로그아웃. 계정에 저장하지 못한 것이 있으면 하지 않는다. 이 브라우저의 캐릭터는 지운다. 다음 사람의 계정으로 옮겨 가지 않게 하려는 것이다. */
+export async function logout() {
+  if (latest) await sendRoster()
+  forgetAccount()
+  wipeLocalCharacters()
+}
+
+/** 탈퇴. 서버의 계정 정보, 캐릭터, 엔딩 기록, 진행한 판을 바로 지운다. 이 브라우저의 캐릭터와 사본도 함께 지운다. */
+export async function withdrawAccount() {
+  const session = loadSession()
+  if (!session) throw new ApiError('BAD_SESSION', '로그인이 풀렸어요. 다시 로그인해 주세요.')
+  await callApi('withdraw', { session })
+  latest = null
+  clearTimeout(timer)
+  forgetAccount()
+  wipeLocalCharacters()
+}
+
 export async function saveNickname(nickname: string): Promise<Account> {
-  const account = await callApi<Account>('setNickname', { nickname, agePass })
+  const account = await callApi<Account>('setNickname', { nickname, agePass, session: loadSession() ?? undefined })
   keepAccount(account)
   return account
 }

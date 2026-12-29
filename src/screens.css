@@ -1299,3 +1299,10 @@ section.stack > .two button {
     animation: none;
   }
 }
+
+/* 구글 로그인 버튼이 들어갈 자리. 버튼은 구글이 그린다. */
+.app .google-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}

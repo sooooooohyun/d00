@@ -1,7 +1,32 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { Account } from './account.ts'
+import { showGoogleButton } from './google.ts'
+import { currentTheme, onThemeChange } from './theme.ts'
 import ThemeButton from './ThemeButton.tsx'
 import './screens.css'
 
-export default function Start({ onEnter }: { onEnter: () => void }) {
+type Props = {
+  /** 로그인해 있으면 그 계정 */
+  account: Account | null
+  /** 구글에서 로그인 표를 받아 서버에 확인하는 중 */
+  busy: boolean
+  problem: string | null
+  onToken: (idToken: string) => void
+  onEnter: () => void
+  onSwitch: () => void
+}
+
+export default function Start({ account, busy, problem, onToken, onEnter, onSwitch }: Props) {
+  const slot = useRef<HTMLDivElement>(null)
+  const dark = useSyncExternalStore(onThemeChange, currentTheme) === 'dark'
+  const [broken, setBroken] = useState<string | null>(null)
+  const needsButton = !account
+
+  useEffect(() => {
+    if (!needsButton || !slot.current) return
+    showGoogleButton(slot.current, onToken, dark).then(() => setBroken(null), (error: Error) => setBroken(error.message))
+  }, [needsButton, dark, onToken])
+
   return (
     <main className="app start">
       <ThemeButton />
@@ -11,9 +36,17 @@ export default function Start({ onEnter }: { onEnter: () => void }) {
         <p>1d100 판타지 TRPG</p>
       </div>
       <div className="stack">
-        <button type="button" className="primary" onClick={onEnter}>로그인</button>
-        <button type="button" onClick={onEnter}>회원가입</button>
-        <p className="temp-note">임시 버튼이에요. 아직 구글에 연결되지 않아 누르면 바로 넘어가요.</p>
+        {account ? (
+          <>
+            <button type="button" className="primary" disabled={busy} onClick={onEnter}>{account.nickname}#{account.tag}(으)로 시작</button>
+            <button type="button" onClick={onSwitch}>다른 계정으로 로그인</button>
+          </>
+        ) : (
+          <>
+            <div className="google-slot" ref={slot} aria-busy={busy} />
+            <p role="status">{busy ? '로그인하는 중…' : broken ?? problem ?? '구글 계정으로 로그인하면 처음이어도 바로 시작해요. 구글에서 받는 것은 이메일과 이름뿐이에요.'}</p>
+          </>
+        )}
       </div>
     </main>
   )
