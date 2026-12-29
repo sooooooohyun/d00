@@ -13,6 +13,7 @@ import { MadeBar } from './MadePanels.tsx'
 import Icon from './Icon.tsx'
 import NpcFace from './NpcFace.tsx'
 import { act, getPlay, type Move, type PlayAnswer, type PlayState } from './play.ts'
+import { chatRoom, getRoom, isSame, roomAct, type RoomMember } from './room.ts'
 import type { Ending } from './playResult.ts'
 import { skills, stats, totalsOf, type Built, type SkillName } from './rules.ts'
 import * as sample from './sampleSession.ts'
@@ -55,12 +56,17 @@ type SessionProps = {
   /** 이 화면 위에 룰북을 겹쳐 연다. */
   onRulebook: () => void
   onEnd: (ending: Ending) => void
+  /** 여러 기기가 모인 방의 판이면 그 방. 판은 서버가 방 코드로 건네 주고, 내 캐릭터만 움직일 수 있다. */
+  room?: { code: string; onLeave: () => void }
 }
 
-export default function Session({ character: owner, play, crew, onStart, onPlayId, onBack, onRulebook, onEnd }: SessionProps) {
+/** 방의 판에서 새 소식을 물어보는 간격. 내 차례를 기다리는 동안에는 자주, 내가 움직일 차례에는 드물게 */
+const ROOM_POLL = { waiting: 3000, turns: 10000, free: 4000, hidden: 20000 }
+
+export default function Session({ character: owner, play, crew, onStart, onPlayId, onBack, onRulebook, onEnd, room }: SessionProps) {
   const solo = play.mode === 'solo'
   // 임시: 혼자 할 때와 혼자서 여럿을 조종할 때만 서버를 쓴다. 친구와 하는 파티는 아직 예시 데이터이고 주사위도 화면에서 굴린다.
-  const live = solo || crew !== undefined
+  const live = solo || crew !== undefined || room !== undefined
   const [server, setServer] = useState<PlayAnswer | null>(null)
   /** 보낸 말을 서버 답이 오기 전에 먼저 보여 주는 한 줄. 답이 오면 서버의 기록으로 바뀐다. */
   const [preview, setPreview] = useState<Omit<Entry, 'id'> | null>(null)
@@ -68,17 +74,24 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const [reported, setReported] = useState<number[]>([])
   const crewState = server?.state.party ?? null
   // 지금 조종하는 캐릭터. 파티에서는 서버가 정한 차례를 따른다.
-  const nowMember = crewState?.members.find(({ id }) => id === crewState.now)
+  // 방에서는 서버가 내 자리(mine)에서 본 판을 보내므로, 내 것으로 보이는 것은 모두 mine의 것이다. now는 차례인 사람이다.
+  const nowMember = crewState?.members.find(({ id }) => id === (crewState.mine ?? crewState.now))
   const character = crew?.find(({ id }) => id === nowMember?.characterId) ?? crew?.[0] ?? owner
   // 이름이 같은 캐릭터가 있으면 서버가 번호를 붙인다.
   const myName = nowMember?.name ?? character.name
   const totals = totalsOf(character)
   /** 내가 조종하는 캐릭터의 이름들 */
-  const myNames = crew ? (crewState?.members ?? crew).map(({ name }) => name) : [character.name]
+  const myNames = room ? [myName] : crew ? (crewState?.members ?? crew).map(({ name }) => name) : [character.name]
   const [waiting, setWaiting] = useState(live)
   const [tab, setTab] = useState<Tab>('rp')
   const [entries, setEntries] = useState(() => (live ? [] : sample.entriesOf(character)))
-  const [chats, setChats] = useState(sample.firstChats)
+  const [chats, setChats] = useState<typeof sample.firstChats>(() => (room ? [] : sample.firstChats))
+  /** 방에 있는 사람들. 방장인지와 자리를 비웠는지를 본다. */
+  const [people, setPeople] = useState<RoomMember[]>([])
+  /** 마지막으로 받은 방의 번호. 달라진 것이 없으면 가볍게 답이 온다. */
+  const roomVer = useRef<number | undefined>(undefined)
+  /** 내가 보낸 요청이 있으면 그 전에 시작한 물음의 답은 버린다. */
+  const epoch = useRef(0)
   const [sampleHandouts, setHandouts] = useState(() => (live ? [] : sample.handoutsOf(character)))
   const [seen, setSeen] = useState({ rp: entries.length, chat: 0 })
 
@@ -262,7 +275,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
       }
       // 가방에 넣었다는 글이 나올 때 가방의 수도 함께 바꾼다.
       const { items, itemsOf } = entry
-      if (items) setServer((old) => (old && old.state.party?.now === itemsOf ? { ...old, state: { ...old.state, items } } : old))
+      if (items) setServer((old) => (old && (old.state.party?.mine ?? old.state.party?.now) === itemsOf ? { ...old, state: { ...old.state, items } } : old))
       if (i < added.length - 1) await pause(readingTime(entry))
     }
     setShowing(false)
@@ -271,12 +284,17 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   /** 하던 판을 불러오고, 없으면 새로 시작한다. */
   async function openPlay(isCurrent: () => boolean) {
     try {
-      let answer = play.playId ? await getPlay(play.playId).catch(ifLost) : null
+      let answer = room ? null : play.playId ? await getPlay(play.playId).catch(ifLost) : null
       if (!isCurrent()) return
-      const lost = Boolean(play.playId) && !answer
+      const lost = !room && Boolean(play.playId) && !answer
       answer ??= await onStart()
       if (!isCurrent()) return
       setServer(answer)
+      if (room) {
+        // 방의 판은 시작할 때 모두 처음부터 보고, 이어 할 때는 지난 글을 한꺼번에 본다.
+        const view = await getRoom(room.code)
+        if (!isSame(view)) { roomVer.current = view.ver; setPeople(view.members); setChats(view.chat.map(({ n, who, text }) => ({ id: n, nickname: who, text }))) }
+      }
       if (play.playId && !lost) {
         // 이어 하는 판에서는 이미 받은 것에 새것 표시를 하지 않는다.
         const { handouts: received } = answer.state
@@ -306,6 +324,49 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // 방에서는 다른 사람이 한 일을 서버에 물어서 받는다. 내가 움직이는 중이거나 글이 나오는 중에는 묻지 않는다.
+  const [pollTick, setPollTick] = useState(0)
+  useEffect(() => {
+    if (!room || !server || waiting || showing) return
+    const sent = epoch.current, turns = Boolean(server.state.party?.lap || server.state.combat)
+    const waits = Boolean(server.state.party?.wait)
+    const delay = document.hidden ? ROOM_POLL.hidden : waits ? ROOM_POLL.waiting : turns ? ROOM_POLL.turns : ROOM_POLL.free
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const view = await getRoom(room.code, { ver: roomVer.current ?? -1, seq: server.seq })
+          // 그 사이에 내가 움직였으면 이 답은 낡았다.
+          if (epoch.current !== sent) return
+          setPeople(view.members)
+          if (isSame(view)) { setPollTick((n) => n + 1); return }
+          roomVer.current = view.ver
+          setChats(view.chat.map(({ n, who, text }) => ({ id: n, nickname: who, text })))
+          if (view.play) {
+            await showEntries(view.play.entries, undefined, view.play.state.handouts)
+            setServer(view.play)
+          }
+          setPollTick((n) => n + 1)
+        } catch (error) {
+          // 방이 닫혔으면 알리고, 연결이 끊긴 것이면 조용히 다시 묻는다.
+          if (error instanceof ApiError && ['NO_ROOM', 'NOT_IN_ROOM'].includes(error.code)) { addEntries(noticeOf(error)); return }
+          setPollTick((n) => n + 1)
+        }
+      })()
+    }, delay)
+    return () => clearTimeout(timer)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, server, waiting, showing, pollTick])
+
+  /** 방이면 방의 요청으로, 아니면 판의 요청으로 행동한다. */
+  async function doAct(answer: PlayAnswer, move: Move) {
+    if (!room) return act(answer, move)
+    const { view, answer: next } = await roomAct(room.code, answer, move)
+    roomVer.current = view.ver
+    setPeople(view.members)
+    setChats(view.chat.map(({ n, who, text }) => ({ id: n, nickname: who, text })))
+    return next
+  }
+
   /** onAccepted는 GM이 받아 줬을 때만 부른다. 되돌리거나 연결하지 못하면 쓴 글이 남는다. */
   async function send(move: Move, onAccepted?: () => void, sent?: Omit<Entry, 'id'>, onRefused?: () => void) {
     if (!server || waiting) return
@@ -317,7 +378,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
       const placed = stands && (move.type === '공격' || move.type === '행동' || move.type === '선언') ? { ...move, front } : move
       // 만든 스킬을 골랐으면 선언, 행동, 공격에 함께 보낸다. 집중이나 직업 능력과는 함께 못 보낸다.
       const withMade = madePicked !== '' && (placed.type === '선언' || placed.type === '행동' || (placed.type === '공격' && !placed.ability))
-      const answer = await act(server, withMade ? { ...placed, ...(placed.type !== '공격' && { focus: false }), made: madePicked } : placed)
+      epoch.current++
+      const answer = await doAct(server, withMade ? { ...placed, ...(placed.type !== '공격' && { focus: false }), made: madePicked } : placed)
       // 서버의 기록에 내 말이 있으면 그것으로 바꾸고, 없는데 받아 줬으면 먼저 보인 그대로 남긴다.
       setPreview(null)
       if (sent && answer.accepted && !answer.entries.some((one) => one.speaker === sent.speaker && (one.kind === '대사' || one.kind === '선언'))) addEntries(sent)
@@ -349,7 +411,8 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     if (!server || waiting) return '잠깐 뒤에 다시 눌러 주세요.'
     setWaiting(true)
     try {
-      const answer = await act(server, buyMove(id))
+      epoch.current++
+      const answer = await doAct(server, buyMove(id))
       addEntries(...answer.entries)
       setServer(answer)
       return answer.accepted ? null : answer.entries.at(-1)?.text ?? '지금은 살 수 없어요.'
@@ -425,6 +488,14 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     event.preventDefault()
     const value = chatText.trim()
     if (!value) return
+    if (room) {
+      setChatText('')
+      chatRoom(room.code, value).then((view) => {
+        roomVer.current = view.ver
+        setChats(view.chat.map(({ n, who, text }) => ({ id: n, nickname: who, text })))
+      }, (error: unknown) => { setChatText((now) => now || value); addEntries(noticeOf(error)) })
+      return
+    }
     setChats([...chats, { id: chats.length + 1, nickname: '나', text: value }])
     setChatText('')
   }
@@ -465,7 +536,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const tabs: { id: Tab; label: string }[] = [
     { id: 'rp', label: 'RP' },
     // 혼자 할 때는 잡담할 사람이 없다.
-    ...(live ? [] : [{ id: 'chat' as const, label: '잡담' }]),
+    ...(live && !room ? [] : [{ id: 'chat' as const, label: '잡담' }]),
     { id: 'handout', label: '핸드아웃' },
   ]
 
@@ -477,8 +548,14 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     : sample.partyOf(character)
   const over = state?.over ?? null
   const busy = showing || live && (waiting || !server)
+  // 방에서 내 차례가 아닌 동안에는 말만 할 수 있다.
+  const waitsTurn = Boolean(room) && crewState !== null && crewState.mine !== crewState.now && Boolean(crewState.wait)
+  const iAmHost = people.find(({ me }) => me)?.host ?? false
+  const holder = people.find(({ seat }) => seat === crewState?.now)
+  /** 차례인 사람이 자리를 비웠거나 나갔을 때, 또는 내가 방장일 때 차례를 넘길 수 있다. */
+  const canPass = waitsTurn && !over && (iAmHost || Boolean(holder?.away || holder?.left))
   // GM이 물어보는 동안에는 대사만 할 수 있다.
-  const cannotAct = busy || over !== null || Boolean(state?.pending)
+  const cannotAct = busy || over !== null || Boolean(state?.pending) || waitsTurn
   const cannotSend = mode === '행동' ? cannotAct : live && busy
   // 말만 할 수 있는 동안에는 되돌려질 버튼을 보여 주지 않는다.
   const resting = crewState !== null && isResting(crewState)
@@ -669,6 +746,15 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
             onMove={(move) => void send(move)}
           />
         )}
+        {room && !over && (
+          <div className="crew-tools">
+            {waitsTurn && <p className="crew-rest">{crewState?.members.find(({ id }) => id === crewState.now)?.name}의 차례를 기다려요. 말과 카드 보여 주기는 할 수 있어요.</p>}
+            <div className="crew-buttons">
+              {canPass && <button type="button" disabled={busy} onClick={() => void send({ type: '넘기기' })}>차례 넘기기</button>}
+              <button type="button" onClick={() => { if (window.confirm('나가면 이 판을 포기하게 돼요. 방에서 나갈까요?')) room.onLeave() }}>방에서 나가기</button>
+            </div>
+          </div>
+        )}
         {gift && !cannotAct && (
           <p className="gift-note">‘{crewState?.gift?.title}’: 추천을 고르거나 행동을 써서 선언하면 굴리지 않고 해내요. 한 판에 한 번이에요.</p>
         )}
@@ -831,7 +917,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         </div>
       </section>
 
-      {!live && (
+      {(!live || room) && (
         <section className="panel panel-chat" data-open={tab === 'chat'} aria-label="잡담">
           <h2>잡담</h2>
           <Log count={chats.length}>
