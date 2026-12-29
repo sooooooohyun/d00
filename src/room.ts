@@ -67,6 +67,9 @@ export function createRoom(scenarioId: string, character: Character, weapon: str
   return callApi<RoomView>('createRoom', { ...auth(), scenarioId, weapon, character: { ...sentOf(scenarioId, character), id: character.id } })
 }
 
+/** 코드를 넣으면 어느 시나리오의 방인지 먼저 본다. 들어가지는 않는다. */
+export const peekRoom = (code: string) => callApi<{ code: string; scenarioId: string; title: string; players: { min: number; max: number }; count: number; host: string }>('peekRoom', { ...auth(), code })
+
 export function joinRoom(code: string, character: Character, weapon: string, scenarioId: string) {
   return callApi<RoomView>('joinRoom', { ...auth(), code, weapon, character: { ...sentOf(scenarioId, character), id: character.id } })
 }

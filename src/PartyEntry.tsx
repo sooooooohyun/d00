@@ -8,17 +8,23 @@ const CODE_LENGTH = 6
 type Props = {
   onBack: () => void
   onCreate: () => void
-  onJoin: (code: string) => void
+  /** 못 들어가면 까닭을 돌려준다. */
+  onJoin: (code: string) => Promise<string | null>
   /** 내 컴퓨터의 개발 서버에서만 있다. */
   onPractice?: () => void
 }
 
 export default function PartyEntry({ onBack, onCreate, onJoin, onPractice }: Props) {
   const [code, setCode] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (code.length === CODE_LENGTH) onJoin(code)
+    if (code.length !== CODE_LENGTH || busy) return
+    setBusy(true)
+    setProblem((await onJoin(code)) ?? '')
+    setBusy(false)
   }
 
   return (
@@ -37,7 +43,7 @@ export default function PartyEntry({ onBack, onCreate, onJoin, onPractice }: Pro
           <strong>방 만들기</strong>
           <span>시나리오를 고르고 친구를 불러요.</span>
         </button>
-        <form className="box" onSubmit={submit}>
+        <form className="box" onSubmit={(event) => void submit(event)}>
           <label className="field">
             <strong>코드로 입장</strong>
             <input
@@ -49,8 +55,8 @@ export default function PartyEntry({ onBack, onCreate, onJoin, onPractice }: Pro
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
             />
           </label>
-          <button type="submit" className="primary" disabled={code.length !== CODE_LENGTH}>입장</button>
-          <p className="temp-note">임시라서 아무 숫자 여섯 자리나 넣어도 들어가져요.</p>
+          <button type="submit" className="primary" disabled={code.length !== CODE_LENGTH || busy}>입장</button>
+          {problem && <p role="alert" className="field-problem">{problem}</p>}
         </form>
       </div>
     </main>

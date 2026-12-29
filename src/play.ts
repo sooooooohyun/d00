@@ -141,7 +141,12 @@ export type PartyMember = {
 
 /** 함께 하기. PlayState의 나머지 칸은 모두 지금 조종하는 캐릭터(now)의 것이다. */
 export type Party = {
+  /** 한 사람이 번갈아 조종할 때는 지금 조종하는 캐릭터. 방에서는 지금 차례인 캐릭터이고, 나머지 칸은 내 캐릭터(mine)의 것이다. */
   now: string
+  /** 방에서만. 이 기기의 주인이 맡은 캐릭터 */
+  mine?: string
+  /** 방에서만. 한 사람씩 움직이는 중인데 내 차례가 아니다. 말과 카드 뒤집기만 된다. */
+  wait?: boolean
   /** 한 사람이 한 번씩 움직이는 중 */
   lap: boolean
   members: PartyMember[]
@@ -242,7 +247,7 @@ export function sentOf(scenarioId: string, character: Character) {
 }
 
 export function startPlay(scenarioId: string, weapon: string, character: Character) {
-  return callApi<PlayAnswer>('startPlay', { scenarioId, weapon, character: sentOf(scenarioId, character) })
+  return callApi<PlayAnswer>('startPlay', { scenarioId, weapon, character: sentOf(scenarioId, character), session: loadSession() ?? undefined })
 }
 
 // ── 혼자서 여러 캐릭터로 함께 하기. 개발 서버(PC)에서만 되고 배포한 서버는 거절한다. ──

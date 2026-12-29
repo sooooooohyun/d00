@@ -111,27 +111,53 @@ export function pushRoster(roster: Roster) {
 }
 
 /** 바로 저장한다. 저장하지 못하면 오류를 던진다. */
-export async function sendRoster(roster = latest) {
+export async function sendRoster(roster = latest, keepalive = false) {
   clearTimeout(timer)
   const session = loadSession()
   if (!session || !roster) return
   try {
-    await callApi('saveRoster', { session, roster: roster.characters })
+    await callApi('saveRoster', { session, roster: roster.characters }, keepalive)
     if (latest === roster) latest = null
     failed = false
   } catch (error) {
-    if (error instanceof ApiError && ['BAD_SESSION', 'NO_ACCOUNT'].includes(error.code)) {
-      // 닉네임까지 정한 계정이 서버에 없으면 다른 기기에서 탈퇴한 것이다. 이 기기의 캐릭터도 지워서 새 계정으로 올라가지 않게 한다.
-      // 로그인 표만 풀렸을 때는 캐릭터가 이 브라우저에 그대로 있다.
-      if (error.code === 'NO_ACCOUNT' && loadAccount()) wipeLocalCharacters()
-      forgetAccount()
-      latest = null
-      window.dispatchEvent(new Event('session-lost'))
-    } else {
-      failed = true
-    }
+    if (lostSession(error)) throw error
+    failed = true
     throw error
   }
+}
+
+/** 로그인이 풀렸거나 계정이 없어졌으면 정리하고 true */
+function lostSession(error: unknown) {
+  if (!(error instanceof ApiError) || !['BAD_SESSION', 'NO_ACCOUNT'].includes(error.code)) return false
+  // 닉네임까지 정한 계정이 서버에 없으면 다른 기기에서 탈퇴한 것이다. 이 기기의 캐릭터도 지워서 새 계정으로 올라가지 않게 한다.
+  // 로그인 표만 풀렸을 때는 캐릭터가 이 브라우저에 그대로 있다.
+  if (error.code === 'NO_ACCOUNT' && loadAccount()) wipeLocalCharacters()
+  forgetAccount()
+  latest = null
+  window.dispatchEvent(new Event('session-lost'))
+  return true
+}
+
+/**
+ * 계정에 저장된 캐릭터를 받아 온다. 다른 기기에서 지우거나 바꾼 것을 따라가려고 앱을 열 때 한 번 부른다.
+ * 아직 저장하지 못한 것이 있거나 받지 못하면 null이다.
+ */
+export async function fetchRoster(): Promise<Character[] | null> {
+  const session = loadSession()
+  if (!session || unsaved()) return null
+  try {
+    return (await callApi<{ roster: Character[] }>('getRoster', { session })).roster
+  } catch (error) {
+    lostSession(error)
+    return null
+  }
+}
+
+// 화면이 닫히거나 숨겨질 때 아직 안 보낸 캐릭터를 바로 보낸다. 지운 캐릭터가 다시 살아나지 않게 한다.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && latest) void sendRoster(latest, true).catch(() => {})
+  })
 }
 
 /** 저장하지 못한 것이 있는지 */

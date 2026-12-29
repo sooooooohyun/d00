@@ -6,12 +6,12 @@ import { isResting } from './practice.ts'
 type StripProps = { party: Party; disabled: boolean; onSwitch: (id: string) => void }
 
 /** 파티 줄. 누르면 그 캐릭터를 조종한다. */
-export function PartyStrip({ party: { now, lap, members }, disabled, onSwitch }: StripProps) {
+export function PartyStrip({ party: { now, mine, lap, members }, disabled, onSwitch }: StripProps) {
   return (
-    <div className="crew" data-count={members.length} role="group" aria-label="파티. 누르면 그 캐릭터를 조종해요.">
+    <div className="crew" data-count={members.length} role="group" aria-label={mine ? '파티. 지금 차례인 사람이 표시돼요.' : '파티. 누르면 그 캐릭터를 조종해요.'}>
       {members.map((member) => {
         const { id, name, job, hp, hpMax, mind, mindMax, down, acted } = member
-        const note = [id === now && '지금 조종 중', down && '쓰러짐', lap && acted && '이번에 움직였음'].filter(Boolean).join(', ')
+        const note = [id === now && (mine ? '지금 차례' : '지금 조종 중'), id === mine && '나', down && '쓰러짐', lap && acted && '이번에 움직였음'].filter(Boolean).join(', ')
         return (
           <button
             key={id}
@@ -19,8 +19,9 @@ export function PartyStrip({ party: { now, lap, members }, disabled, onSwitch }:
             aria-pressed={id === now}
             aria-label={`${name}, 체력 ${hp}/${hpMax}, 이성치 ${mind}/${mindMax}${note && `, ${note}`}`}
             data-down={down}
-            disabled={disabled && id !== now}
-            onClick={() => { if (id !== now) onSwitch(id) }}
+            disabled={mine ? false : disabled && id !== now}
+            data-mine={id === mine}
+            onClick={() => { if (!mine && id !== now) onSwitch(id) }}
           >
             <span className="crew-name">
               <Face name={name} job={job} />
@@ -63,18 +64,19 @@ type ToolsProps = {
 
 /** 동료를 위한 행동. 차례를 쓴다. */
 export function PartyTools({ party, hidden, gift, onMove }: ToolsProps) {
-  const { now, lap, members, can } = party
+  const { now, mine, lap, members, can } = party
   const [asking, setAsking] = useState<Asking | null>(null)
   const [targetId, setTargetId] = useState('')
   const [how, setHow] = useState('')
 
   if (hidden) return null
   if (isResting(party)) {
-    const down = members.find(({ id }) => id === now)?.down
-    const next = members.filter((one) => one.id !== now && !one.down && !(lap && one.acted))
+    const down = members.find(({ id }) => id === (mine ?? now))?.down
+    // 방에서는 내 캐릭터만 움직여서 바꿀 사람이 없다.
+    const next = mine ? [] : members.filter((one) => one.id !== now && !one.down && !(lap && one.acted))
     return (
       <div className="crew-tools">
-        <p className="crew-rest">{down ? '쓰러져서 말만 할 수 있어요.' : '이번에는 이미 움직였어요.'}{next.length > 0 && ' 누구로 바꿀까요?'}</p>
+        <p className="crew-rest">{down ? '쓰러져서 말만 할 수 있어요.' : '이번에는 이미 움직였어요.'}{next.length > 0 && ' 누구로 바꿀까요?'}{mine && !down && ' 다른 사람이 움직이길 기다려요.'}</p>
         <div className="crew-buttons">
           {next.map(({ id, name }) => <button key={id} type="button" onClick={() => onMove({ type: '바꾸기', targetId: id })}>{name}</button>)}
         </div>

@@ -6,7 +6,6 @@ import type { Character, Mode } from './characters.ts'
 import { endingSlots } from './endingSlots.ts'
 import { lockOf, type Scenario } from './play.ts'
 import { markArrived, newQuests } from './quests.ts'
-import { scenarios as samples } from './sampleScenarios.ts'
 import Icon from './Icon.tsx'
 import NpcFace from './NpcFace.tsx'
 import ScreenHead from './ScreenHead.tsx'
@@ -28,11 +27,10 @@ type Props = {
 }
 
 export default function ScenarioSelect({ mode, character, onBack, onPick, open, onOpen, onOnly, onPeople }: Props) {
-  const server = useScenarios(character, mode === 'practice')
-  // 임시: 함께 하기는 아직 서버에 없어서 예시 목록을 보여 준다.
   const party = mode === 'party'
+  const server = useScenarios(character, mode === 'practice', party)
   // 아직 열리지 않은 시나리오는 있다는 것도 알리지 않는다. 서버가 거르지만 예전 서버는 모두 보낸다.
-  const scenarios = party ? samples : server.scenarios?.filter((one) => lockOf(one, character) === null)
+  const scenarios = server.scenarios?.filter((one) => lockOf(one, character) === null)
 
   // 책을 방금 눌러서 펼쳤을 때만 쭈르륵 나온다. 다른 화면에서 돌아왔을 때는 펼쳐진 채로 있다.
   const [pouring, setPouring] = useState(false)
@@ -61,7 +59,6 @@ export default function ScenarioSelect({ mode, character, onBack, onPick, open, 
   return (
     <main className="app">
       <ScreenHead title="시나리오 선택" onBack={onBack} note={notes[mode]} />
-      {party && <p className="temp-note">임시 목록이에요. 무엇을 골라도 같은 예시 대화가 열려요.</p>}
       <div className="stack">
         {(only || !scenarios && !server.error) && <p role="status">시나리오를 불러오는 중…</p>}
         {!scenarios && server.error && (

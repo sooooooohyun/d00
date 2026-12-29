@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AccountScreen from './AccountScreen.tsx'
-import { backUpBeforeLogin, loadSignedIn, loginGoogle, logout, markAge, sendRoster, withdrawAccount, type Account } from './account.ts'
+import { backUpBeforeLogin, fetchRoster, loadSignedIn, loginGoogle, logout, markAge, sendRoster, withdrawAccount, type Account } from './account.ts'
 import CharacterCreate, { CREATE_STEPS } from './CharacterCreate.tsx'
 import CharacterGrow from './CharacterGrow.tsx'
 import CharacterList from './CharacterList.tsx'
@@ -8,9 +8,10 @@ import { loadRoster, saveRoster, type Character, type Mode, type Play, type Rost
 import Endings from './Endings.tsx'
 import { buyWeapon, finishAdventure, giveUp } from './growth.ts'
 import CharacterReallocate from './CharacterReallocate.tsx'
-import Lobby from './Lobby.tsx'
 import ModeSelect from './ModeSelect.tsx'
 import Birth from './Birth.tsx'
+import GeminiAsk from './GeminiAsk.tsx'
+import { shouldAskGemini } from './gemini.ts'
 import Nickname from './Nickname.tsx'
 import PartyCast from './PartyCast.tsx'
 import PartyEntry from './PartyEntry.tsx'
@@ -22,7 +23,8 @@ import { canPractice, castOf, loadCast, saveCast, type Cast } from './practice.t
 import { markStarted } from './quests.ts'
 import { fillRecords } from './records.ts'
 import Result from './Result.tsx'
-import { hostScenarioId, roomCode } from './sampleLobby.ts'
+import RoomScreen from './RoomScreen.tsx'
+import { createRoom, joinRoom, leaveRoom, loadRoomCode, peekRoom, saveRoomCode } from './room.ts'
 import Rulebook, { RulebookOver } from './Rulebook.tsx'
 import { parseTopics } from './rulebook.ts'
 import { useMadeBook } from './useMadeBook.ts'
@@ -37,6 +39,8 @@ type Screen =
   /** 처음 들어올 때 한 번 */
   | { name: 'nickname' }
   | { name: 'account' }
+  /** 이미 가입한 계정이 로그인할 때 제미나이를 한 번만 묻는다. next: 끝나고 갈 곳 */
+  | { name: 'geminiAsk'; next: 'mode' | 'create' }
   /** first: 첫 로그인이라 만들고 나면 놀이 방식 화면으로 간다. */
   | { name: 'create'; first: boolean; step: number }
   | { name: 'characters' }
@@ -53,8 +57,8 @@ type Screen =
   | { name: 'scenario'; mode: Mode | 'practice'; open?: string }
   /** 혼자서 조종할 캐릭터들 고르기 */
   | { name: 'cast'; scenarioId: string; title: string; players: { min: number; max: number } }
-  | { name: 'weapon'; scenarioId: string; title: string }
-  | { name: 'lobby'; code: string; scenarioId: string; isHost: boolean }
+  /** room: 함께 하기의 방을 만들거나(create) 코드로 들어가는(join) 중이면 */
+  | { name: 'weapon'; scenarioId: string; title: string; room?: 'create' | { join: string } }
   /** 어떤 판인지는 캐릭터의 play에 있다. rules: 위에 겹쳐 연 룰북과 읽고 있는 주제 */
   | { name: 'session'; rules?: { topic?: string } }
   | { name: 'result'; result: PlayResult }
@@ -94,7 +98,7 @@ export default function App() {
   }, [])
 
   // 하던 판이 있으면 새 판을 고르는 화면 대신 이어 하기와 포기하기가 있는 화면을 보여 준다.
-  const isBlocked = Boolean(character?.play) && ['party', 'scenario', 'weapon', 'cast', 'lobby'].includes(screen.name)
+  const isBlocked = Boolean(character?.play) && ['party', 'scenario', 'weapon', 'cast'].includes(screen.name)
 
   // 방문 기록도 바꿔 둔다. 그대로 두면 캐릭터를 바꾸고 돌아올 때 고르던 화면이 갑자기 나온다.
   useEffect(() => {
@@ -111,6 +115,21 @@ export default function App() {
           const { renown, bonds } = filled.find(({ id }) => id === one.id) ?? {}
           return one.renown || !renown ? one : { ...one, renown, bonds: one.bonds ?? bonds }
         }) }
+        saveRoster(next)
+        return next
+      })
+    })
+  }, [])
+
+  // 로그인해 있으면 앱을 열 때 계정의 캐릭터를 한 번 받아 와서, 다른 기기에서 지운 캐릭터가 이 기기에서 되살아나지 않게 한다.
+  // 기다리는 동안 이 기기에서 바꾼 것이 있으면 덮어쓰지 않는다. 계정이 비어 있으면 이 기기의 것을 그대로 둔다.
+  useEffect(() => {
+    const before = JSON.stringify(loadRoster().characters)
+    void fetchRoster().then((list) => {
+      if (!list?.length) return
+      setRoster((latest) => {
+        if (JSON.stringify(latest.characters) !== before || JSON.stringify(list) === before) return latest
+        const next = { characters: list, selectedId: list.some(({ id }) => id === latest.selectedId) ? latest.selectedId : list[0].id }
         saveRoster(next)
         return next
       })
@@ -152,7 +171,9 @@ export default function App() {
       const next = { characters, selectedId: characters.some(({ id }) => id === local.selectedId) ? local.selectedId : (characters[0]?.id ?? null) }
       setAccount(result.account)
       updateRoster(next)
-      go(characters.length ? { name: 'mode' } : { name: 'create', first: true, step: 0 })
+      const where = characters.length ? 'mode' : 'create'
+      if (result.account && await shouldAskGemini(result.account)) go({ name: 'geminiAsk', next: where })
+      else go(where === 'mode' ? { name: 'mode' } : { name: 'create', first: true, step: 0 })
     } catch (error) {
       setLoginProblem((error as Error).message)
     } finally {
@@ -174,6 +195,24 @@ export default function App() {
 
   function changeCharacter(changed: Character) {
     updateRoster({ ...roster, characters: roster.characters.map((c) => (c.id === changed.id ? changed : c)) })
+  }
+
+  const [roomBusy, setRoomBusy] = useState(false)
+  const [roomProblem, setRoomProblem] = useState('')
+
+  /** 방을 만들거나 방에 들어가고, 이 캐릭터를 그 판에 묶어 대기실(모험 화면)로 간다. */
+  async function enterRoom(who: Character, how: 'create' | { join: string }, scenarioId: string, title: string, weapon: string) {
+    setRoomBusy(true)
+    setRoomProblem('')
+    try {
+      const view = how === 'create' ? await createRoom(scenarioId, who, weapon) : await joinRoom(how.join, who, weapon, scenarioId)
+      saveRoomCode(view.code)
+      startPlay({ mode: 'party', scenarioId, title, weapon })
+    } catch (error) {
+      setRoomProblem((error as Error).message)
+    } finally {
+      setRoomBusy(false)
+    }
   }
 
   function startPlay(play: Play) {
@@ -209,6 +248,7 @@ export default function App() {
     })
     updateRoster({ ...roster, characters })
     saveCast([])
+    saveRoomCode(null)
     const seen = members.map((member) => ({ ...member, seenEndings: characters.find(({ id }) => id === member.characterId)?.endings[play!.scenarioId] }))
     const first = seen.find(({ characterId }) => characterId === character!.id) ?? seen[0]
     replace({ name: 'result', result: { ...ending, members: seen, over: first.over, seenEndings: first.seenEndings, characterId: first.characterId, title: play!.title, party: true } })
@@ -240,8 +280,25 @@ export default function App() {
     setScreen(next)
   }
 
+  /** 방을 나왔다. 판 도중에 나온 것이면 포기한 만큼 잃는다. */
+  function leftRoom(id: string, cost: Parameters<typeof giveUp>[1] | null) {
+    saveRoomCode(null)
+    setRoster((latest) => {
+      const next = { ...latest, characters: latest.characters.map((c) => (c.id === id && c.play ? giveUp(c, cost ?? 0) : c)) }
+      saveRoster(next)
+      return next
+    })
+  }
+
   async function giveUpPlay(id: string) {
     const quitter = roster.characters.find((c) => c.id === id)
+    // 방에서 하던 판이면 방에서 나가는 것이 포기다. 방이 이미 없으면 잃는 것도 없다.
+    if (quitter?.play?.mode === 'party' && loadRoomCode() && !crewOf(quitter)) {
+      const code = loadRoomCode()!
+      const left = await leaveRoom(code).catch(() => null)
+      leftRoom(id, left?.cost ?? null)
+      return
+    }
     // 혼자서 조종하던 파티는 모두 함께 포기한다.
     const quitters = crewOf(quitter)?.map(({ character: one }) => one.id) ?? [id]
     const cost = await quitPlay(quitter?.play?.playId)
@@ -320,6 +377,9 @@ export default function App() {
         void sendRoster(rosterNow.current).catch(() => {})
         replace(firstScreen)
       }} />
+    case 'geminiAsk':
+      if (!account) return modeSelect
+      return <GeminiAsk account={account} onDone={() => replace(screen.next === 'mode' ? { name: 'mode' } : { name: 'create', first: true, step: 0 })} />
     case 'account':
       return (
         <AccountScreen
@@ -380,7 +440,15 @@ export default function App() {
           onBack={back}
           onCreate={() => go({ name: 'scenario', mode: 'party' })}
           onPractice={canPractice() ? () => go({ name: 'scenario', mode: 'practice' }) : undefined}
-          onJoin={(code) => go({ name: 'lobby', code, scenarioId: hostScenarioId, isHost: false })}
+          onJoin={async (code) => {
+            try {
+              const found = await peekRoom(code)
+              go({ name: 'weapon', scenarioId: found.scenarioId, title: found.title, room: { join: found.code } })
+              return null
+            } catch (error) {
+              return (error as Error).message
+            }
+          }}
         />
       )
     case 'scenario':
@@ -396,7 +464,7 @@ export default function App() {
           onPick={({ id, title, players = { min: 2, max: 4 } }) =>
             go(screen.mode === 'solo' ? { name: 'weapon', scenarioId: id, title }
               : screen.mode === 'practice' ? { name: 'cast', scenarioId: id, title, players }
-                : { name: 'lobby', code: roomCode, scenarioId: id, isHost: true })}
+                : { name: 'weapon', scenarioId: id, title, room: 'create' })}
         />
       )
     case 'rulebook':
@@ -430,18 +498,12 @@ export default function App() {
           title={screen.title}
           onBack={back}
           onShop={() => go({ name: 'shop', id: character.id })}
-          onStart={(weapon) => startPlay({ mode: 'solo', scenarioId: screen.scenarioId, title: screen.title, weapon })}
-        />
-      )
-    case 'lobby':
-      return (
-        <Lobby
-          code={screen.code}
-          scenarioId={screen.scenarioId}
-          isHost={screen.isHost}
-          character={character}
-          onLeave={back}
-          onStart={(title) => startPlay({ mode: 'party', scenarioId: screen.scenarioId, title, weapon: '' })}
+          busy={roomBusy}
+          problem={roomProblem}
+          onStart={(weapon) => {
+            if (!screen.room) return startPlay({ mode: 'solo', scenarioId: screen.scenarioId, title: screen.title, weapon })
+            void enterRoom(character, screen.room, screen.scenarioId, screen.title, weapon)
+          }}
         />
       )
     case 'session': {
@@ -449,6 +511,11 @@ export default function App() {
       if (!character?.play) return modeSelect
       const { play } = character
       const crew = crewOf(character)
+      const roomOn = play.mode === 'party' && !crew ? loadRoomCode() : null
+      const rememberPlay = (playId: string) => {
+        const players = crew?.map(({ character: one }) => one.id) ?? [character.id]
+        updateRoster({ ...roster, characters: roster.characters.map((c) => (players.includes(c.id) && c.play ? { ...c, play: { ...c.play, playId } } : c)) })
+      }
       // 룰북을 열고 닫을 때 뒤의 모험 화면이 움직이지 않게 go 대신 쓴다.
       const read = (topic?: string) => {
         const next: Screen = { name: 'session', rules: { topic } }
@@ -457,19 +524,30 @@ export default function App() {
       }
       return (
         <>
-          <Session
-            character={character}
-            play={play}
-            crew={crew?.map(({ character: one }) => one)}
-            onStart={() => (crew ? startParty(play.scenarioId, crew) : startSolo(play.scenarioId, play.weapon, character))}
-            onPlayId={(playId) => {
-              const players = crew?.map(({ character: one }) => one.id) ?? [character.id]
-              updateRoster({ ...roster, characters: roster.characters.map((c) => (players.includes(c.id) && c.play ? { ...c, play: { ...c.play, playId } } : c)) })
-            }}
-            onBack={back}
-            onRulebook={() => read()}
-            onEnd={finishPlay}
-          />
+          {roomOn ? (
+            <RoomScreen
+              key={roomOn}
+              code={roomOn}
+              character={character}
+              play={play}
+              onPlayId={rememberPlay}
+              onBack={back}
+              onRulebook={() => read()}
+              onEnd={finishPlay}
+              onLeft={(cost) => { leftRoom(character.id, cost); replace({ name: 'mode' }) }}
+            />
+          ) : (
+            <Session
+              character={character}
+              play={play}
+              crew={crew?.map(({ character: one }) => one)}
+              onStart={() => (crew ? startParty(play.scenarioId, crew) : startSolo(play.scenarioId, play.weapon, character))}
+              onPlayId={rememberPlay}
+              onBack={back}
+              onRulebook={() => read()}
+              onEnd={finishPlay}
+            />
+          )}
           {screen.rules && (
             <RulebookOver
               topic={screen.rules.topic}

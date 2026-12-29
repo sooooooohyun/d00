@@ -40,7 +40,7 @@ export function castOf(cast: Cast, roster: Roster): { character: Character; weap
 }
 
 /** 지금 조종하는 캐릭터가 쓰러졌거나 이번에 이미 움직였는지. 말만 할 수 있다. */
-export function isResting({ now, lap, members }: Party): boolean {
-  const me = members.find(({ id }) => id === now)
-  return Boolean(me && (me.down || (lap && me.acted)))
+export function isResting({ now, mine, wait, lap, members }: Party): boolean {
+  const me = members.find(({ id }) => id === (mine ?? now))
+  return Boolean(me && (me.down || (lap && me.acted) || wait))
 }

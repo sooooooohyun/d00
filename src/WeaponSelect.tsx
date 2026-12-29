@@ -11,10 +11,13 @@ type Props = {
   onBack: () => void
   onShop: () => void
   onStart: (weapon: string) => void
+  /** 방에 들어가는 중이거나 못 들어간 까닭 */
+  busy?: boolean
+  problem?: string
 }
 
 /** 시작하기 전에 가진 무기나 맨주먹 가운데 하나를 고른다. */
-export default function WeaponSelect({ character, title, onBack, onShop, onStart }: Props) {
+export default function WeaponSelect({ character, title, onBack, onShop, onStart, busy = false, problem = '' }: Props) {
   const totals = totalsOf(character)
   // 산 무기를 앞에, 맨주먹을 맨 끝에 보여 준다.
   const choices = ownedWeapons(character).sort((a, b) => b.price - a.price)
@@ -51,7 +54,8 @@ export default function WeaponSelect({ character, title, onBack, onShop, onStart
         })}
         <button type="button" onClick={onShop}>무기 사는 곳 (재력 {character.wealth})</button>
         <div className="bottom-bar">
-          <button type="button" className="primary" onClick={() => onStart(picked)}>
+          {problem && <p role="alert" className="field-problem">{problem}</p>}
+          <button type="button" className="primary" disabled={busy} onClick={() => onStart(picked)}>
             {picked === '맨주먹' ? '맨주먹으로 떠나기' : `${picked} 들고 떠나기`}
           </button>
         </div>

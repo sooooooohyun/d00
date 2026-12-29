@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Account } from './account.ts'
+import GeminiSwitch from './GeminiSwitch.tsx'
 import ScreenHead from './ScreenHead.tsx'
 import './screens.css'
 
@@ -31,6 +32,7 @@ export default function AccountScreen({ account, onBack, onLogout, onWithdraw }:
     <main className="app">
       <ScreenHead title="내 계정" onBack={onBack} note={account ? `${account.nickname}#${account.tag}` : undefined} />
       <div className="stack">
+        {account && <GeminiSwitch />}
         <button type="button" disabled={busy} onClick={() => void run(onLogout)}>로그아웃</button>
         {!asking ? (
           <button type="button" disabled={busy} onClick={() => setAsking(true)}>탈퇴하기</button>
