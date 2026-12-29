@@ -272,6 +272,11 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         setServer((old) => old && withHandout(old, fresh))
         // 가진 카드에 새로 적힌 것이 있으면 다시 안 본 것이 된다.
         setReadHandouts((old) => old.filter((id) => id !== fresh.id))
+        // 핸드아웃이 옆에 늘 보이는 넓은 화면에서는 받는 순간 그 칸으로 내려가 잠깐 강조한다. 좁은 화면은 탭을 바꾸면 글을 가리므로 글 속 버튼과 점으로 알린다.
+        if (matchMedia('(min-width: 1024px)').matches) {
+          setShelf(shelfOf(toCard(fresh, myName)))
+          setTarget({ id: fresh.id })
+        }
       }
       // 가방에 넣었다는 글이 나올 때 가방의 수도 함께 바꾼다.
       const { items, itemsOf } = entry
