@@ -379,7 +379,7 @@ export default function App() {
         <PartyEntry
           onBack={back}
           onCreate={() => go({ name: 'scenario', mode: 'party' })}
-          onPractice={canPractice ? () => go({ name: 'scenario', mode: 'practice' }) : undefined}
+          onPractice={canPractice() ? () => go({ name: 'scenario', mode: 'practice' }) : undefined}
           onJoin={(code) => go({ name: 'lobby', code, scenarioId: hostScenarioId, isHost: false })}
         />
       )

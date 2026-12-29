@@ -1,9 +1,10 @@
 // 혼자서 캐릭터 여럿을 번갈아 조종하는 파티. 내 컴퓨터의 개발 서버에서만 쓴다.
 import type { Character, Roster } from './characters.ts'
+import { loadAccount } from './account.ts'
 import { practiceMates, type Party } from './play.ts'
 
-/** 인터넷에 올린 게임에서는 보이지 않는다. */
-export const canPractice = import.meta.env.DEV
+/** PC의 개발 서버와, 서버가 관리자라고 한 계정에서만 보인다. 서버가 다시 확인한다. */
+export const canPractice = () => import.meta.env.DEV || Boolean(loadAccount()?.admin)
 
 /** 함께 간 캐릭터와 저마다 든 무기. 적힌 순서가 파티 순서다. */
 export type Cast = { characterId: string; weapon: string }[]

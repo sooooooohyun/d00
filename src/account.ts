@@ -8,6 +8,8 @@ export type Account = {
   tag: string
   /** 나이 확인을 마쳤는지. 생년월일은 적지 않는다. */
   ageOk?: boolean
+  /** 서버가 관리자라고 알려 준 계정. 화면에서 파티 연습을 보여 주는 데만 쓰고, 서버가 다시 확인한다. */
+  admin?: boolean
 }
 
 const KEY = 'temp-account'
@@ -76,15 +78,16 @@ export type LoginResult = { newcomer: boolean; account: Account | null; characte
 
 /** 구글 로그인 표를 서버에 보여 준다. 이 브라우저에 있던 캐릭터를 함께 보내서 계정으로 옮긴다. */
 export async function loginGoogle(idToken: string, local: Roster): Promise<LoginResult> {
-  const answer = await callApi<{ session: string; user: Account | null; roster: Character[] | null }>('loginGoogle', { idToken, roster: local.characters })
+  const answer = await callApi<{ session: string; user: Account | null; roster: Character[] | null; admin: boolean }>('loginGoogle', { idToken, roster: local.characters })
   keepSession(answer.session)
   if (!answer.user) {
     // 처음이면 닉네임을 정할 때까지 계정이 없다. 임시 계정이 남아 있으면 지운다.
     try { localStorage.removeItem(KEY) } catch { /* 위와 같다 */ }
     return { newcomer: true, account: null, characters: null }
   }
-  keepAccount(answer.user)
-  return { newcomer: false, account: answer.user, characters: answer.roster }
+  const account = { ...answer.user, admin: answer.admin }
+  keepAccount(account)
+  return { newcomer: false, account, characters: answer.roster }
 }
 
 /** 로그인할 때 이 브라우저의 캐릭터를 한 번 따로 남겨 둔다. 이미 있으면 덮어쓰지 않는다. */

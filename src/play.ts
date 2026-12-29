@@ -1,5 +1,6 @@
 // 혼자 하는 판을 서버와 주고받는다. 판정과 수치는 서버가 보낸 것을 보여 주기만 한다.
 import type { Shop } from './shop.ts'
+import { loadSession } from './account.ts'
 import { callApi } from './api.ts'
 import type { Bond, BondGain } from './bonds.ts'
 import { fresh, type Character, type EndingKind } from './characters.ts'
@@ -247,12 +248,13 @@ export function startPlay(scenarioId: string, weapon: string, character: Charact
 // ── 혼자서 여러 캐릭터로 함께 하기. 개발 서버(PC)에서만 되고 배포한 서버는 거절한다. ──
 
 export function getPartyScenarios() {
-  return callApi<Scenario[]>('getPartyScenarios')
+  return callApi<Scenario[]>('getPartyScenarios', { session: loadSession() ?? undefined })
 }
 
 /** 고른 순서가 파티의 순서다. 이름이 같으면 서버가 뒤에 번호를 붙인다. */
 export function startParty(scenarioId: string, members: { character: Character; weapon: string }[]) {
   return callApi<PlayAnswer>('startParty', {
+    session: loadSession() ?? undefined,
     scenarioId,
     members: members.map(({ character, weapon }) => ({ character: { ...sentOf(scenarioId, character), id: character.id }, weapon })),
   })
