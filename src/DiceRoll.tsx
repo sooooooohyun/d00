@@ -11,6 +11,8 @@ const QUICK = 0.7
 
 type Props = {
   speaker: string
+  /** 둘을 함께 굴릴 때 어느 기능인지 */
+  skill?: string
   /** 판정이 아니라 피해 주사위 */
   damage?: boolean
   dice: Dice
@@ -22,7 +24,7 @@ type Props = {
 }
 
 /** 이미 정해진 눈을 굴러가는 모습으로 보여 주기만 한다. */
-export default function DiceRoll({ speaker, damage, dice, secret, quick, sound, onDone }: Props) {
+export default function DiceRoll({ speaker, skill, damage, dice, secret, quick, sound, onDone }: Props) {
   const [stopped, setStopped] = useState(0)
   const [spin, setSpin] = useState<string[]>(['00', '0', '00'])
   const [settled, setSettled] = useState(false)
@@ -75,7 +77,7 @@ export default function DiceRoll({ speaker, damage, dice, secret, quick, sound, 
       aria-label="주사위가 구르는 중. 누르면 바로 결과 보기"
       onClick={onDone}
     >
-      <small>{speaker}의 {secret ? '비밀 주사위' : speaker === 'GM' ? '주사위' : damage ? '피해' : '판정'}</small>
+      <small>{speaker}의 {secret ? '비밀 주사위' : speaker === 'GM' ? '주사위' : skill ? skill : damage ? '피해' : '판정'}</small>
       <span className="dice-row" aria-hidden="true">
         {Array.from({ length: count }, (_, i) => {
           const still = i < stopped

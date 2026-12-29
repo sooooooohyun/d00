@@ -259,6 +259,10 @@ export function ownedWeapons({ weapons: bought }: { weapons: string[] }): Weapon
   return weapons.filter(({ name, price }) => price === 0 || bought.includes(name))
 }
 
+/** 집중이나 직업 능력을 한 번 쓸 때 드는 이성치와 남겨야 하는 이성치. 서버의 RULES.tire, RULES.keepMind와 같다. */
+export const MIND_COST = 5
+export const KEEP_MIND = 10
+
 /** 재력의 상한. 서버의 RULES.maxWealth와 같다. */
 export const MAX_WEALTH = 99
 

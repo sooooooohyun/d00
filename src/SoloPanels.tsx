@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Move, PlayState } from './play.ts'
+import { MIND_COST } from './rules.ts'
 import { suggestionsOf } from './suggestions.ts'
 
 type PanelProps = { state: PlayState; disabled: boolean; onMove: (move: Move) => void }
@@ -189,7 +190,7 @@ export function CombatPanel({ state, disabled, madeOn = false, front, onFront, o
         <button type="button" className="primary" disabled={disabled} onClick={() => hit(false)}>공격</button>
         <button type="button" disabled={disabled || !ability.ready || madeOn} onClick={() => hit(true)}>
           {ability.name}
-          <small>기력 1</small>
+          <small>이성치 {MIND_COST}</small>
         </button>
       </div>
       <small>{ability.name}: {ability.effect}</small>

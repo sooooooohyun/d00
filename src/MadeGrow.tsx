@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from './api.ts'
 import type { Character } from './characters.ts'
+import Icon from './Icon.tsx'
 import { addMade, makeOne, type MadeBook } from './made.ts'
 
 type Props = { character: Character; book: MadeBook; onChange: (character: Character) => void }
@@ -34,24 +35,26 @@ export default function MadeGrow({ character, book, onChange }: Props) {
       <p>경험치를 써서 두 기능을 합친 스킬을 만들어요. 지금 {count}/{book.max}개를 만들었어요.</p>
       {book.made.length > 0 && (
         <ul className="skill-list made-list" aria-label="만든 스킬">
-          {book.made.map(({ kind, name, base, effect }, i) => (
+          {book.made.map(({ kind, name, base, effect, rule }, i) => (
             <li key={`${kind}${i}`}>
               <div>
                 <strong>{name}</strong>
                 {name !== base && <small>{base}</small>}
                 <small>{effect}</small>
+                <small>{rule}</small>
               </div>
             </li>
           ))}
         </ul>
       )}
       <ul className="skill-list grow-list" aria-label="만들 수 있는 스킬">
-        {book.kinds.map(({ kind, name, base, main, sub, effect, values, why }) => (
+        {book.kinds.map(({ kind, name, base, main, sub, effect, rule, hard, values, why }) => (
           <li key={kind}>
             <div>
-              <strong>{name}</strong>
+              <strong>{hard && <Icon name="lock" />}{name}</strong>
               <small>{main} {values.main} + {sub} {values.sub}</small>
               <small>{effect}</small>
+              <small>{rule}</small>
               {why && <small className="made-why">{why}</small>}
               {!why && (
                 <input

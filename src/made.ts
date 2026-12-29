@@ -2,13 +2,13 @@
 import { callApi } from './api.ts'
 import type { Character } from './characters.ts'
 import { sentOf } from './play.ts'
-import type { SkillName } from './rules.ts'
+import type { SkillName, StatName } from './rules.ts'
 
 /** 캐릭터에 적어 두는 것 */
 export type Made = { kind: string; name: string }
 
-/** base는 처음 이름, effect는 둘 다 성공했을 때 붙는 것 */
-export type MadeView = Made & { base: string; main: SkillName; sub: SkillName; effect: string }
+/** base는 처음 이름, effect는 성공했을 때 일어나는 일, rule은 성공하는 조건, hard는 어려운 스킬, mind는 드는 이성치 */
+export type MadeView = Made & { base: string; main: SkillName | StatName; sub: SkillName | StatName; effect: string; rule: string; hard?: true; mind: number }
 
 /** chapter는 룰북 맨 아래에 붙는 글(rulebook.md와 같은 모양). kinds의 why는 지금 만들 수 없는 까닭이고, 만들 수 있으면 null */
 export type MadeBook = {

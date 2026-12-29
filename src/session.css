@@ -620,6 +620,23 @@
   font-weight: 600;
 }
 
+/* 글 속에서 뒤집히는 핸드아웃 */
+.session .flip-card {
+  display: grid;
+  gap: 8px;
+  align-self: center;
+  width: min(100%, 420px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.flip-card strong {
+  text-align: center;
+}
+
 /* 주사위 결과 */
 .session .entry-dice {
   display: flex;

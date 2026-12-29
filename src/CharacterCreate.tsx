@@ -4,7 +4,7 @@ import ElementOrder from './ElementOrder.tsx'
 import Face from './Face.tsx'
 import PointsEditor from './PointsEditor.tsx'
 import {
-  baseSkills, bestOf, elements, jobs, leftOf, noPoints, noStats, races, recommendSkills, recommendStats, skills, startGold, stats, totalsOf,
+  baseSkills, bestOf, elements, jobs, leftOf, MIND_COST, noPoints, noStats, races, recommendSkills, recommendStats, skills, startGold, stats, totalsOf,
 } from './rules.ts'
 import ScreenHead from './ScreenHead.tsx'
 import './screens.css'
@@ -144,7 +144,7 @@ export default function CharacterCreate({ step, onBack, onNext, onCreate }: Prop
             </div>
             <div className="box">
               <p>{job.about}.</p>
-              <p><span className="tag">능력</span> {job.ability}. {job.effect}. 전투에서 기력 1을 써요.</p>
+              <p><span className="tag">능력</span> {job.ability}. {job.effect}. 전투에서 이성치 {MIND_COST}를 써요.</p>
               <ul className="chips" aria-label="잘하는 기능">
                 {best.map((skill) => <li key={skill}>{skill} <strong>{jobSkills[skill]}</strong></li>)}
               </ul>

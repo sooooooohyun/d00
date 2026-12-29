@@ -29,6 +29,10 @@ export type Entry = {
   rolled?: { text: string; dice: string }[]
   /** 핸드아웃을 받았거나 새로 적혔다는 알림이면 그 핸드아웃의 id */
   handoutId?: string
+  /** 그 핸드아웃이 이 자리에서 뒤집혔다. 글 속에 카드를 놓고 뒤집어 보인다. */
+  flip?: boolean
+  /** 다음 주사위와 함께 구른다. */
+  pair?: boolean
   /** 가방에 넣었다는 알림이면 그때의 가방. 파티면 itemsOf가 누구의 가방인지 알려 준다. */
   items?: Item[]
   itemsOf?: string
@@ -56,6 +60,8 @@ export type Handout = {
   owner: string
   mine: boolean
   front: string
+  /** 이야기 속에서 뒤집혀 뒷면부터 보인다. */
+  turned?: boolean
   hasSecret: boolean
   /** 볼 수 있는 사람에게만 온다. */
   secret?: string
@@ -69,7 +75,7 @@ export type Handout = {
   face?: SharedFace
 }
 
-export const status = { place: '무너진 갱도', threat: 3, threatMax: 12, energy: 2 }
+export const status = { place: '무너진 갱도', threat: 3, threatMax: 12 }
 
 const friends: Member[] = [
   { name: '보른', job: '전사', hp: 16, hpMax: 26, mind: 50, mindMax: 50, ready: true },

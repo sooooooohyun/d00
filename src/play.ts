@@ -104,8 +104,8 @@ export type Treasure = { name: string; place: string }
 /** 판정에 쓰는 기능이나 능력치와 그 값 */
 export type Check = { name: SkillName | keyof Stats; value: number }
 
-/** 받은 핸드아웃. kind가 'npc'면 만난 인물의 카드이고 title은 말풍선의 이름과 같다. how는 얻은 방법, back은 뒷면(받은 사람에게만 온다), flipped는 뒤집어서 모두에게 보였는지. 파티에서 owner는 동료의 카드면 그 이름, hidden은 뒷면이 있지만 나는 볼 수 없다는 뜻이다. */
-export type Card = { id: string; kind?: 'npc'; title: string; text: string; how: string; evidence?: boolean; back?: string; flipped?: boolean; owner?: string; hidden?: boolean }
+/** 받은 핸드아웃. kind가 'npc'면 만난 인물의 카드이고 title은 말풍선의 이름과 같다. how는 얻은 방법, back은 뒷면(받은 사람에게만 온다), flipped는 뒤집어서 모두에게 보였는지, turned는 이야기 속에서 뒤집혀 뒷면부터 보이는지. 파티에서 owner는 동료의 카드면 그 이름, hidden은 뒷면이 있지만 나는 볼 수 없다는 뜻이다. */
+export type Card = { id: string; kind?: 'npc'; title: string; text: string; how: string; evidence?: boolean; back?: string; flipped?: boolean; turned?: boolean; owner?: string; hidden?: boolean }
 
 /** 산 물건. 모험이 끝나면 없어진다. */
 export type Item = {
@@ -129,8 +129,6 @@ export type PartyMember = {
   hpMax: number
   mind: number
   mindMax: number
-  energy: number
-  energyMax: number
   /** 쓰러져서 행동할 수 없다. 말과 카드 뒤집기는 된다. */
   down: boolean
   /** 이번 바퀴나 라운드에 이미 움직였다. */
@@ -184,8 +182,6 @@ export type PlayState = {
   hpMax: number
   mind: number
   mindMax: number
-  energy: number
-  energyMax: number
   weapon: string
   /** 든 무기의 강화 단계 0~5 */
   weaponStep?: number
@@ -297,9 +293,9 @@ export type Move =
   | { type: '쓰기'; targetId: string }
   /** 구매 창에서 고른 물건. 값은 서버가 다시 본다. */
   | { type: '사기'; targetId: string }
-  /** 맞는 기능이 없으면 능력치도 고를 수 있다. focus는 집중(기력 1) */
+  /** 맞는 기능이 없으면 능력치도 고를 수 있다. focus는 집중(이성치 MIND_COST) */
   | { type: '선언'; freeText: string; skill: string; focus: boolean; front?: boolean; gift?: boolean; made?: string }
-  /** made는 state.made의 kind. 기력 1을 쓰고, 집중이나 직업 능력과 함께 보내지 못한다. */
+  /** made는 state.made의 kind. 이성치를 쓰고, 집중이나 직업 능력과 함께 보내지 못한다. */
   | { type: '행동'; targetId: string; skill: string; focus: boolean; front?: boolean; gift?: boolean; made?: string }
   /** 증거 카드 내밀기. 판정이 없으면 skill은 빈칸 */
   | { type: '내밀기'; cards: string[]; skill: string; focus: boolean }

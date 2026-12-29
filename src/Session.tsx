@@ -4,6 +4,7 @@ import { ApiError } from './api.ts'
 import type { Character, Play } from './characters.ts'
 import { diceOf, loadDiceSettings, prefersStill, saveDiceSettings, wakeSound, type Dice, type DiceSettings } from './diceFeel.ts'
 import DiceRoll from './DiceRoll.tsx'
+import FlipCard from './FlipCard.tsx'
 import Face from './Face.tsx'
 import HandoutText from './HandoutText.tsx'
 import { followTrack, huntOf } from './hunt.ts'
@@ -15,7 +16,7 @@ import NpcFace from './NpcFace.tsx'
 import { act, getPlay, type Move, type PlayAnswer, type PlayState } from './play.ts'
 import { chatRoom, getRoom, isSame, roomAct, type RoomMember } from './room.ts'
 import type { Ending } from './playResult.ts'
-import { skills, stats, totalsOf, type Built, type SkillName } from './rules.ts'
+import { MIND_COST, skills, stats, totalsOf, type Built, type SkillName } from './rules.ts'
 import * as sample from './sampleSession.ts'
 import type { Entry, Handout, Member } from './sampleSession.ts'
 import Bag from './Bag.tsx'
@@ -44,7 +45,7 @@ function shelfOf({ npc, mine }: Handout): Shelf {
 }
 
 /** 지금 굴리는 주사위. asking이면 ‘굴리기’를 누르기를 기다린다. */
-type Rolling = { asking: boolean; speaker: string; skill: string; secret?: boolean; quick?: boolean; dice: Dice }
+type Rolling = { asking: boolean; speaker: string; skill: string; secret?: boolean; quick?: boolean; dice: Dice; /** 함께 구르는 주사위 */ also?: { skill: string; dice: Dice } }
 
 type SessionProps = {
   character: Character
@@ -105,7 +106,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   // 대성공이 나온 기능. 한 판에 기능마다 한 번이고, 판이 끝난 뒤에만 1 오른다. 도중에는 기능치가 바뀌지 않는다.
   const [grown, setGrown] = useState<SkillName[]>([])
   const [secret, setSecret] = useState(false)
-  // 집중: 기력 1을 쓰고 유리하게 굴린다.
+  // 집중: 이성치를 쓰고 유리하게 굴린다.
   const [focus, setFocus] = useState(false)
   /** 고른 만든 스킬(state.made의 kind). 비면 쓰지 않는다. */
   const [madeKind, setMadeKind] = useState('')
@@ -241,10 +242,10 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
    * 주사위를 굴리고 멈출 때까지 기다린다. 내 주사위는 자동이 아니면 누를 때까지 기다린다.
    * 공격 버튼은 이미 굴리겠다고 누른 것이라 그 기능(attackSkill)의 주사위는 바로 굴린다.
    */
-  async function rollDice(entry: Omit<Entry, 'id'>, dice: Dice, attackSkill?: string) {
+  async function rollDice(entry: Omit<Entry, 'id'>, dice: Dice, attackSkill?: string, also?: Rolling['also']) {
     const { speaker = 'GM', secret: hidden, combat: quick } = entry
-    const skillText = /^(.*), 1d/.exec(entry.text)?.[1] ?? ''
-    const next: Rolling = { asking: true, speaker, skill: skillText, secret: hidden, quick, dice }
+    const skillText = skillOf(entry)
+    const next: Rolling = { asking: true, speaker, skill: skillText, secret: hidden, quick, dice, also }
     const pressed = attackSkill !== undefined && (skillText === '' || skillText === '피해' || skillText.startsWith(`${attackSkill} `))
     if (myNames.includes(entry.speaker ?? '') && !pressed && !latestSettings.current.auto) {
       await new Promise<void>((resolve) => {
@@ -267,10 +268,17 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
     setShowing(true)
     for (const [i, entry] of added.entries()) {
       const dice = entry.kind === '주사위' ? diceOf(entry) : null
-      if (dice) await rollDice(entry, dice, attackSkill)
+      const next = added[i + 1]
+      const second = entry.pair && next ? diceOf(next) : null
+      // 함께 구르는 주사위의 둘째는 이미 굴렸다.
+      if (dice && !added[i - 1]?.pair) await rollDice(entry, dice, attackSkill, second && next ? { skill: skillOf(next), dice: second } : undefined)
       addEntries(entry)
+      if (entry.pair) continue
       // 받았다는 글이 나올 때 핸드아웃도 함께 넣는다. 그래야 글을 눌러 바로 볼 수 있다.
-      const fresh = received.find(({ id }) => id === entry.handoutId)
+      const got = received.find(({ id }) => id === entry.handoutId)
+      // 이어서 뒤집힐 카드면 그 글이 나올 때까지 뒷면이 있는 것을 알리지 않는다.
+      const flipsLater = got && added.slice(i + 1).some(({ flip, handoutId }) => flip && handoutId === got.id)
+      const fresh = flipsLater ? { ...got, back: undefined, flipped: undefined, turned: undefined } : got
       if (fresh) {
         setServer((old) => old && withHandout(old, fresh))
         // 가진 카드에 새로 적힌 것이 있으면 다시 안 본 것이 된다.
@@ -564,7 +572,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
 
   const place = live ? state?.place.name : sample.status.place
   const threat = live ? state?.threat : { value: sample.status.threat, max: sample.status.threatMax }
-  const energy = live ? state?.energy ?? 0 : sample.status.energy
   const party: Member[] = live
     ? [{ name: character.name, job: character.job, ...vitalsOf(totals, server), ready: false }]
     : sample.partyOf(character)
@@ -618,7 +625,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         </div>
         <div className="session-numbers">
           {threat && <Meter kind="threat" label="위협" value={threat.value} max={threat.max} />}
-          <span>기력 <strong>{energy}{state && `/${state.energyMax}`}</strong></span>
           {state && <span>골드 <strong>{state.gold}</strong></span>}
           {state && <span>무기 <strong>{state.weapon}{state.weaponStep ? ` +${state.weaponStep}` : ''}</strong></span>}
           {state && <Bag state={state} disabled={cannotAct} onMove={(move) => void send(move)} />}
@@ -718,6 +724,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
               onReveal={() => revealDice(entry)}
               handoutId={handouts.find(({ id }) => id === entry.handoutId)?.id}
               onHandout={goToHandout}
+              flipped={entry.flip ? handouts.find(({ id }) => id === entry.handoutId) : undefined}
               onReport={live && server && canReport(entry) ? () => void pressReport(entry) : undefined}
               reported={reported.includes(entry.seq ?? -1)}
             />
@@ -745,6 +752,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
           {rolling && !rolling.asking && (
             <DiceRoll
               speaker={rolling.speaker}
+              skill={rolling.also && rolling.skill}
               damage={rolling.skill === '피해'}
               dice={rolling.dice}
               secret={rolling.secret}
@@ -752,6 +760,9 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
               sound={diceSettings.sound}
               onDone={() => finishRoll.current()}
             />
+          )}
+          {rolling?.also && !rolling.asking && (
+            <DiceRoll speaker={rolling.speaker} skill={rolling.also.skill} dice={rolling.also.dice} quick={rolling.quick} sound={false} onDone={() => {}} />
           )}
           {paused && <button type="button" className="log-tail next-line" onClick={() => skipPause.current()}>눌러서 계속 ▾</button>}
           {waiting && !showing && <p className="entry-notice log-tail" role="status">{server ? 'GM이 생각하는 중…' : '판을 불러오는 중…'}</p>}
@@ -882,7 +893,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
               </button>
             )}
             {(mode === '행동' || showActions) && canFocus && (
-              <button type="button" aria-pressed={focus} title="기력 1을 쓰고 유리하게 굴려요" onClick={() => setFocus(!focus)}>
+              <button type="button" aria-pressed={focus} title={`이성치 ${MIND_COST}를 쓰고 유리하게 굴려요`} onClick={() => setFocus(!focus)}>
                 집중
               </button>
             )}
@@ -978,8 +989,13 @@ function withHandout(answer: PlayAnswer, added: PlayState['handouts'][number]): 
 }
 
 /** 서버가 보낸 핸드아웃을 카드 모양으로 바꾼다. */
-function toCard({ id, title, text, how, evidence, back, flipped, kind, face, owner, hidden }: PlayState['handouts'][number] & Pick<Handout, 'face'>, me: string): Handout {
-  return { id, npc: kind === 'npc', face, title, how, evidence, front: text, owner: owner ?? me, mine: !owner || owner === me, hasSecret: Boolean(back ?? hidden), secret: back, revealed: Boolean(flipped) }
+function toCard({ id, title, text, how, evidence, back, flipped, turned, kind, face, owner, hidden }: PlayState['handouts'][number] & Pick<Handout, 'face'>, me: string): Handout {
+  return { id, npc: kind === 'npc', face, title, how, evidence, front: text, owner: owner ?? me, mine: !owner || owner === me, hasSecret: Boolean(back ?? hidden), secret: back, revealed: Boolean(flipped), turned }
+}
+
+/** 주사위 글의 앞부분. “관찰 90, 1d100 = 12”면 “관찰 90” */
+function skillOf({ text }: Omit<Entry, 'id'>) {
+  return /^(.*), 1d/.exec(text)?.[1] ?? ''
 }
 
 /** 글 길이에 맞춘 읽는 시간(밀리초). 내가 한 말은 이미 아는 글이라 짧게 쉰다. */
@@ -1051,12 +1067,14 @@ type RpEntryProps = {
   /** 핸드아웃을 받았거나 새로 적혔다는 알림이면 그 핸드아웃 */
   handoutId?: string
   onHandout: (id: string) => void
+  /** 이 자리에서 뒤집힌 핸드아웃 */
+  flipped?: Handout
   /** 있으면 ‘이상해요’ 버튼을 보인다. */
   onReport?: () => void
   reported?: boolean
 }
 
-function RpEntry({ entry, mine, job, onReveal, handoutId, onHandout, onReport, reported }: RpEntryProps) {
+function RpEntry({ entry, mine, job, onReveal, handoutId, onHandout, flipped, onReport, reported }: RpEntryProps) {
   const flag = onReport && (
     <button type="button" className="report-flag" disabled={reported} onClick={onReport} aria-label={reported ? '이상해요를 보냈어요' : '이 말이 이상해요'}>
       {reported ? '보냈어요' : '이상해요'}
@@ -1088,6 +1106,7 @@ function RpEntry({ entry, mine, job, onReveal, handoutId, onHandout, onReport, r
   if (entry.kind === '선언') {
     return <p className="entry-declare"><span>행동</span> <strong>{entry.speaker}</strong> {entry.text}</p>
   }
+  if (flipped?.secret) return <FlipCard title={flipped.title} front={flipped.front} back={flipped.secret} onOpen={() => onHandout(flipped.id)} />
   if (handoutId !== undefined) {
     return <button type="button" className="handout-link" onClick={() => onHandout(handoutId)}>{entry.text} 보기 ›</button>
   }
@@ -1332,7 +1351,9 @@ type HandoutCardProps = {
 }
 
 function HandoutCard({ handout, solo, crew, cannotReveal, isNew, onRead, onReveal, onInvestigate }: HandoutCardProps) {
-  const [turned, setTurned] = useState(false)
+  // 이야기 속에서 뒤집힌 카드는 직접 돌리기 전까지 뒷면을 보인다.
+  const [chosen, setTurned] = useState<boolean>()
+  const turned = chosen ?? Boolean(handout.turned)
   // 캐릭터를 바꿔서 못 보게 된 뒷면은 다시 덮는다.
   const back = turned && Boolean(handout.secret)
   const paper = useRef<HTMLDivElement>(null)
