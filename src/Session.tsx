@@ -581,6 +581,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const busy = showing || live && (waiting || !server)
   // 방에서 내 차례가 아닌 동안에는 말만 할 수 있다.
   const waitsTurn = Boolean(room) && crewState !== null && crewState.mine !== crewState.now && Boolean(crewState.wait)
+  const askedOther = Boolean(room) && Boolean(state?.pending) && crewState !== null && crewState.mine !== crewState.now
   const iAmHost = people.find(({ me }) => me)?.host ?? false
   const holder = people.find(({ seat }) => seat === crewState?.now)
   /** 차례인 사람이 자리를 비웠거나 나갔을 때, 또는 내가 방장일 때 차례를 넘길 수 있다. */
@@ -592,7 +593,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const resting = crewState !== null && isResting(crewState)
 
   return (
-    <main className="session" data-live={live}>
+    <main className="session" data-live={live} data-room={Boolean(room)} data-tab={tab}>
       <header className="session-top">
         {/* 임시: 함께 하기를 서버에 연결하면 지운다. */}
         {!live && <div className="sample-note">
@@ -614,6 +615,14 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
           {/* 장소는 GM이 기억한다. 옮기는 것은 말이나 행동으로 하고, 여기에는 어디인지만 적는다. */}
           <strong>{play.title}{place && <small>{place}</small>}</strong>
           <button type="button" className="icon-button" aria-label="룰북 읽기" onClick={onRulebook}><span className="help-mark">?</span></button>
+          {room && (
+            <button type="button" className="top-chat" aria-pressed={tab === 'chat'} onClick={() => openTab(tab === 'chat' ? 'rp' : 'chat')}>
+              잡담{tab !== 'chat' && counts.chat > seen.chat && <Dot />}
+            </button>
+          )}
+          {room && (
+            <button type="button" className="top-leave" onClick={() => { if (window.confirm('나가면 이 판을 포기하게 돼요. 방에서 나갈까요?')) room.onLeave() }}>나가기</button>
+          )}
           <ThemeButton />
           <button
             type="button"
@@ -786,7 +795,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
             {waitsTurn && <p className="crew-rest">{crewState?.members.find(({ id }) => id === crewState.now)?.name}의 차례를 기다려요. 말과 카드 보여 주기는 할 수 있어요.</p>}
             <div className="crew-buttons">
               {canPass && <button type="button" disabled={busy} onClick={() => void send({ type: '넘기기' })}>차례 넘기기</button>}
-              <button type="button" onClick={() => { if (window.confirm('나가면 이 판을 포기하게 돼요. 방에서 나갈까요?')) room.onLeave() }}>방에서 나가기</button>
             </div>
           </div>
         )}
@@ -852,9 +860,10 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
         {state?.combat && !resting && !over && !state.pending && !showing && !showActions && (
           <CombatPanel state={state} disabled={cannotAct} madeOn={madePicked !== ''} front={front} onFront={setPickedFront} onMove={(move) => void send(move)} />
         )}
-        {state?.pending && !over && (
-          <PendingPanel pending={state.pending} disabled={busy} onAnswer={(yes) => void send({ type: '확인', yes })} />
-        )}
+        {state?.pending && !over && (askedOther
+          // 방에서 GM의 물음은 물음을 받은 사람만 답한다. 서버도 막는다.
+          ? <p className="crew-rest">{crewState?.members.find(({ id }) => id === crewState.now)?.name}의 선택을 기다려요.</p>
+          : <PendingPanel pending={state.pending} disabled={busy} onAnswer={(yes) => void send({ type: '확인', yes })} />)}
         {over && (
           <div className="pending-panel">
             <button type="button" className="primary" disabled={busy} onClick={() => onEnd({ over, secrets: [], members: crewState?.members.flatMap(({ characterId, name, job, over: own }) => (own ? [{ characterId, name, job, over: own }] : [])) })}>
