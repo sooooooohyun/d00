@@ -17,7 +17,7 @@ export default function Report({ entry, onSend, onClose }: Props) {
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
   const [sent, setSent] = useState(false)
-  // 이미 동의한 계정이면 체크 없이 보낼 수 있다(바로 보내기가 실패했을 때 이 창이 열린다).
+  // 누를 때마다 이 창이 열린다. 이미 동의한 계정이면 동의 칸만 없다.
   const [agreed, setAgreed] = useState(reportAgreed)
   const first = !reportAgreed()
 
@@ -71,7 +71,7 @@ export default function Report({ entry, onSend, onClose }: Props) {
               <>
                 <ReportTerms />
                 <label>
-                  <input type="checkbox" checked={agreed} disabled={sending} onChange={(event) => setAgreed(event.target.checked)} /> 위 내용에 동의해요. 다음부터는 누르면 바로 보내요.
+                  <input type="checkbox" checked={agreed} disabled={sending} onChange={(event) => setAgreed(event.target.checked)} /> 위 내용에 동의해요. 다음부터는 다시 묻지 않아요.
                 </label>
               </>
             )}

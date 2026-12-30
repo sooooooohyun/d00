@@ -24,7 +24,7 @@ import Shop from './Shop.tsx'
 import Report from './Report.tsx'
 import { loadSession } from './account.ts'
 import { setReportConsent } from './gemini.ts'
-import { agreeReport, canReport, reportAgreed, reportOdd } from './report.ts'
+import { agreeReport, canReport, reportOdd } from './report.ts'
 import { buyMove, shopOf } from './shop.ts'
 import { PartyStrip, PartyTools } from './PartyPanels.tsx'
 import { isResting } from './practice.ts'
@@ -75,7 +75,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   const [preview, setPreview] = useState<Omit<Entry, 'id'> | null>(null)
   const [reporting, setReporting] = useState<Entry | null>(null)
   const [reported, setReported] = useState<number[]>([])
-  const [reportDone, setReportDone] = useState(false)
   const crewState = server?.state.party ?? null
   // 지금 조종하는 캐릭터. 파티에서는 서버가 정한 차례를 따른다.
   // 방에서는 서버가 내 자리(mine)에서 본 판을 보내므로, 내 것으로 보이는 것은 모두 mine의 것이다. now는 차례인 사람이다.
@@ -386,20 +385,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
   }
 
   /** onAccepted는 GM이 받아 줬을 때만 부른다. 되돌리거나 연결하지 못하면 쓴 글이 남는다. */
-  /** 처음에는 동의 창을 열고, 이미 동의했으면 바로 보낸다. 바로 보내기가 실패하면 까닭이 보이는 창을 연다. */
-  async function pressReport(entry: Entry) {
-    if (!server || entry.seq === undefined || !reportAgreed()) { setReporting(entry); return }
-    const seq = entry.seq
-    try {
-      await reportOdd(server.playId, seq, '')
-      setReported((old) => [...old, seq])
-      setReportDone(true)
-      setTimeout(() => setReportDone(false), 3000)
-    } catch {
-      setReporting(entry)
-    }
-  }
-
   async function send(move: Move, onAccepted?: () => void, sent?: Omit<Entry, 'id'>, onRefused?: () => void) {
     if (!server || waiting) return
     wakeSound()
@@ -736,7 +721,7 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
               handoutId={handouts.find(({ id }) => id === entry.handoutId)?.id}
               onHandout={goToHandout}
               flipped={entry.flip ? handouts.find(({ id }) => id === entry.handoutId) : undefined}
-              onReport={live && server && canReport(entry) ? () => void pressReport(entry) : undefined}
+              onReport={live && server && canReport(entry) ? () => setReporting(entry) : undefined}
               reported={reported.includes(entry.seq ?? -1)}
             />
           ))}
@@ -810,7 +795,6 @@ export default function Session({ character: owner, play, crew, onStart, onPlayI
             <button type="button" onClick={() => setShopOpen(true)}>물건 보기</button>
           </div>
         )}
-        {reportDone && <p className="report-toast" role="status">보냈어요. 알려 줘서 고마워요!</p>}
         {reporting?.seq !== undefined && server && (
           <Report
             entry={reporting}
